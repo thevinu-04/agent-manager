@@ -1059,7 +1059,8 @@ data:
 
   74-amp-role-agent-portal-user.yaml: |
     # Agent Portal staff: discover and chat with published agents, nothing in the console.
-    # No MCP resource-server permissions. Numbered 74 because 65-73 are taken.
+    # No MCP resource-server permissions, and no org:view: the portal takes the organization
+    # from the token. Numbered 74 because 65-73 are taken.
     resource_type: role
     id: amp-role-agent-portal-user
     name: Agent Portal User
@@ -1068,7 +1069,6 @@ data:
     permissions:
       - resourceServerId: amp-resource-server
         permissions:
-          - "amp:org:view"
           - "amp:agent-portal:read"
           - "amp:agent-portal:chat"
           - "amp:profile:read"

@@ -141,8 +141,9 @@ var PredefinedRolePermissions = map[string][]Permission{
 		ProfileRead, ProfileUpdateAttributes,
 	},
 
+	// No org:view: portal routes take the organization from the token, so the role grants
+	// nothing outside the portal. The portal gets the org's display name from its own API.
 	RoleAgentPortalUser: {
-		OrgView,
 		AgentPortalRead, AgentPortalChat,
 		ProfileRead, ProfileUpdateAttributes,
 	},

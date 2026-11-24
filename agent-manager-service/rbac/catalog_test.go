@@ -155,7 +155,7 @@ func TestPredefinedRoleSizes(t *testing.T) {
 		RoleDeveloper:        58,
 		RoleAILead:           51,
 		RolePlatformEngineer: 69,
-		RoleAgentPortalUser:  5,
+		RoleAgentPortalUser:  4,
 	}
 	if len(PredefinedRolePermissions) != len(want) {
 		t.Fatalf("PredefinedRolePermissions has %d roles, want %d", len(PredefinedRolePermissions), len(want))
