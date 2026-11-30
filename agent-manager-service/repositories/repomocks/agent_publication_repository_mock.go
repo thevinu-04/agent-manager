@@ -19,29 +19,26 @@ import (
 //
 //		// make and configure a mocked repositories.AgentPublicationRepository
 //		mockedAgentPublicationRepository := &AgentPublicationRepositoryMock{
+//			AddFunc: func(ctx context.Context, ouID string, projectName string, agentName string, version *models.AgentPublication) (*models.AgentPublication, bool, error) {
+//				panic("mock out the Add method")
+//			},
 //			DeleteFunc: func(ctx context.Context, ouID string, projectName string, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error) {
 //				panic("mock out the Delete method")
 //			},
-//			DeleteForAgentFunc: func(ctx context.Context, ouID string, projectName string, agentName string) error {
+//			DeleteForAgentFunc: func(ctx context.Context, ouID string, projectName string, agentName string) ([]models.AgentPublication, error) {
 //				panic("mock out the DeleteForAgent method")
 //			},
 //			DeleteForEnvironmentFunc: func(ctx context.Context, ouID string, environmentUUID uuid.UUID) error {
 //				panic("mock out the DeleteForEnvironment method")
 //			},
-//			GetByAgentFunc: func(ctx context.Context, ouID string, projectName string, agentName string) (*models.AgentPublication, error) {
-//				panic("mock out the GetByAgent method")
+//			GetFunc: func(ctx context.Context, ouID string, projectName string, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error) {
+//				panic("mock out the Get method")
 //			},
-//			GetByIDFunc: func(ctx context.Context, ouID string, id uuid.UUID) (*models.AgentPublication, error) {
-//				panic("mock out the GetByID method")
+//			GetInListingFunc: func(ctx context.Context, ouID string, listingID uuid.UUID, id uuid.UUID) (*models.AgentPublication, error) {
+//				panic("mock out the GetInListing method")
 //			},
-//			ListFunc: func(ctx context.Context, ouID string, filter models.AgentPublicationFilter) ([]models.AgentPublication, int64, error) {
-//				panic("mock out the List method")
-//			},
-//			ListTagsFunc: func(ctx context.Context, ouID string) ([]string, error) {
-//				panic("mock out the ListTags method")
-//			},
-//			UpsertFunc: func(ctx context.Context, publication *models.AgentPublication) (*models.AgentPublication, error) {
-//				panic("mock out the Upsert method")
+//			ListForListingsFunc: func(ctx context.Context, ouID string, listingIDs []uuid.UUID) ([]models.AgentPublication, error) {
+//				panic("mock out the ListForListings method")
 //			},
 //			WithTxFunc: func(tx *gorm.DB) repositories.AgentPublicationRepository {
 //				panic("mock out the WithTx method")
@@ -53,35 +50,45 @@ import (
 //
 //	}
 type AgentPublicationRepositoryMock struct {
+	// AddFunc mocks the Add method.
+	AddFunc func(ctx context.Context, ouID string, projectName string, agentName string, version *models.AgentPublication) (*models.AgentPublication, bool, error)
+
 	// DeleteFunc mocks the Delete method.
 	DeleteFunc func(ctx context.Context, ouID string, projectName string, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error)
 
 	// DeleteForAgentFunc mocks the DeleteForAgent method.
-	DeleteForAgentFunc func(ctx context.Context, ouID string, projectName string, agentName string) error
+	DeleteForAgentFunc func(ctx context.Context, ouID string, projectName string, agentName string) ([]models.AgentPublication, error)
 
 	// DeleteForEnvironmentFunc mocks the DeleteForEnvironment method.
 	DeleteForEnvironmentFunc func(ctx context.Context, ouID string, environmentUUID uuid.UUID) error
 
-	// GetByAgentFunc mocks the GetByAgent method.
-	GetByAgentFunc func(ctx context.Context, ouID string, projectName string, agentName string) (*models.AgentPublication, error)
+	// GetFunc mocks the Get method.
+	GetFunc func(ctx context.Context, ouID string, projectName string, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error)
 
-	// GetByIDFunc mocks the GetByID method.
-	GetByIDFunc func(ctx context.Context, ouID string, id uuid.UUID) (*models.AgentPublication, error)
+	// GetInListingFunc mocks the GetInListing method.
+	GetInListingFunc func(ctx context.Context, ouID string, listingID uuid.UUID, id uuid.UUID) (*models.AgentPublication, error)
 
-	// ListFunc mocks the List method.
-	ListFunc func(ctx context.Context, ouID string, filter models.AgentPublicationFilter) ([]models.AgentPublication, int64, error)
-
-	// ListTagsFunc mocks the ListTags method.
-	ListTagsFunc func(ctx context.Context, ouID string) ([]string, error)
-
-	// UpsertFunc mocks the Upsert method.
-	UpsertFunc func(ctx context.Context, publication *models.AgentPublication) (*models.AgentPublication, error)
+	// ListForListingsFunc mocks the ListForListings method.
+	ListForListingsFunc func(ctx context.Context, ouID string, listingIDs []uuid.UUID) ([]models.AgentPublication, error)
 
 	// WithTxFunc mocks the WithTx method.
 	WithTxFunc func(tx *gorm.DB) repositories.AgentPublicationRepository
 
 	// calls tracks calls to the methods.
 	calls struct {
+		// Add holds details about calls to the Add method.
+		Add []struct {
+			// Ctx is the ctx argument value.
+			Ctx context.Context
+			// OuID is the ouID argument value.
+			OuID string
+			// ProjectName is the projectName argument value.
+			ProjectName string
+			// AgentName is the agentName argument value.
+			AgentName string
+			// Version is the version argument value.
+			Version *models.AgentPublication
+		}
 		// Delete holds details about calls to the Delete method.
 		Delete []struct {
 			// Ctx is the ctx argument value.
@@ -115,8 +122,8 @@ type AgentPublicationRepositoryMock struct {
 			// EnvironmentUUID is the environmentUUID argument value.
 			EnvironmentUUID uuid.UUID
 		}
-		// GetByAgent holds details about calls to the GetByAgent method.
-		GetByAgent []struct {
+		// Get holds details about calls to the Get method.
+		Get []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// OuID is the ouID argument value.
@@ -125,38 +132,28 @@ type AgentPublicationRepositoryMock struct {
 			ProjectName string
 			// AgentName is the agentName argument value.
 			AgentName string
+			// EnvironmentUUID is the environmentUUID argument value.
+			EnvironmentUUID uuid.UUID
 		}
-		// GetByID holds details about calls to the GetByID method.
-		GetByID []struct {
+		// GetInListing holds details about calls to the GetInListing method.
+		GetInListing []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// OuID is the ouID argument value.
 			OuID string
+			// ListingID is the listingID argument value.
+			ListingID uuid.UUID
 			// ID is the id argument value.
 			ID uuid.UUID
 		}
-		// List holds details about calls to the List method.
-		List []struct {
+		// ListForListings holds details about calls to the ListForListings method.
+		ListForListings []struct {
 			// Ctx is the ctx argument value.
 			Ctx context.Context
 			// OuID is the ouID argument value.
 			OuID string
-			// Filter is the filter argument value.
-			Filter models.AgentPublicationFilter
-		}
-		// ListTags holds details about calls to the ListTags method.
-		ListTags []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// OuID is the ouID argument value.
-			OuID string
-		}
-		// Upsert holds details about calls to the Upsert method.
-		Upsert []struct {
-			// Ctx is the ctx argument value.
-			Ctx context.Context
-			// Publication is the publication argument value.
-			Publication *models.AgentPublication
+			// ListingIDs is the listingIDs argument value.
+			ListingIDs []uuid.UUID
 		}
 		// WithTx holds details about calls to the WithTx method.
 		WithTx []struct {
@@ -164,15 +161,62 @@ type AgentPublicationRepositoryMock struct {
 			Tx *gorm.DB
 		}
 	}
+	lockAdd                  sync.RWMutex
 	lockDelete               sync.RWMutex
 	lockDeleteForAgent       sync.RWMutex
 	lockDeleteForEnvironment sync.RWMutex
-	lockGetByAgent           sync.RWMutex
-	lockGetByID              sync.RWMutex
-	lockList                 sync.RWMutex
-	lockListTags             sync.RWMutex
-	lockUpsert               sync.RWMutex
+	lockGet                  sync.RWMutex
+	lockGetInListing         sync.RWMutex
+	lockListForListings      sync.RWMutex
 	lockWithTx               sync.RWMutex
+}
+
+// Add calls AddFunc.
+func (mock *AgentPublicationRepositoryMock) Add(ctx context.Context, ouID string, projectName string, agentName string, version *models.AgentPublication) (*models.AgentPublication, bool, error) {
+	if mock.AddFunc == nil {
+		panic("AgentPublicationRepositoryMock.AddFunc: method is nil but AgentPublicationRepository.Add was just called")
+	}
+	callInfo := struct {
+		Ctx         context.Context
+		OuID        string
+		ProjectName string
+		AgentName   string
+		Version     *models.AgentPublication
+	}{
+		Ctx:         ctx,
+		OuID:        ouID,
+		ProjectName: projectName,
+		AgentName:   agentName,
+		Version:     version,
+	}
+	mock.lockAdd.Lock()
+	mock.calls.Add = append(mock.calls.Add, callInfo)
+	mock.lockAdd.Unlock()
+	return mock.AddFunc(ctx, ouID, projectName, agentName, version)
+}
+
+// AddCalls gets all the calls that were made to Add.
+// Check the length with:
+//
+//	len(mockedAgentPublicationRepository.AddCalls())
+func (mock *AgentPublicationRepositoryMock) AddCalls() []struct {
+	Ctx         context.Context
+	OuID        string
+	ProjectName string
+	AgentName   string
+	Version     *models.AgentPublication
+} {
+	var calls []struct {
+		Ctx         context.Context
+		OuID        string
+		ProjectName string
+		AgentName   string
+		Version     *models.AgentPublication
+	}
+	mock.lockAdd.RLock()
+	calls = mock.calls.Add
+	mock.lockAdd.RUnlock()
+	return calls
 }
 
 // Delete calls DeleteFunc.
@@ -224,7 +268,7 @@ func (mock *AgentPublicationRepositoryMock) DeleteCalls() []struct {
 }
 
 // DeleteForAgent calls DeleteForAgentFunc.
-func (mock *AgentPublicationRepositoryMock) DeleteForAgent(ctx context.Context, ouID string, projectName string, agentName string) error {
+func (mock *AgentPublicationRepositoryMock) DeleteForAgent(ctx context.Context, ouID string, projectName string, agentName string) ([]models.AgentPublication, error) {
 	if mock.DeleteForAgentFunc == nil {
 		panic("AgentPublicationRepositoryMock.DeleteForAgentFunc: method is nil but AgentPublicationRepository.DeleteForAgent was just called")
 	}
@@ -307,199 +351,135 @@ func (mock *AgentPublicationRepositoryMock) DeleteForEnvironmentCalls() []struct
 	return calls
 }
 
-// GetByAgent calls GetByAgentFunc.
-func (mock *AgentPublicationRepositoryMock) GetByAgent(ctx context.Context, ouID string, projectName string, agentName string) (*models.AgentPublication, error) {
-	if mock.GetByAgentFunc == nil {
-		panic("AgentPublicationRepositoryMock.GetByAgentFunc: method is nil but AgentPublicationRepository.GetByAgent was just called")
+// Get calls GetFunc.
+func (mock *AgentPublicationRepositoryMock) Get(ctx context.Context, ouID string, projectName string, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error) {
+	if mock.GetFunc == nil {
+		panic("AgentPublicationRepositoryMock.GetFunc: method is nil but AgentPublicationRepository.Get was just called")
 	}
 	callInfo := struct {
-		Ctx         context.Context
-		OuID        string
-		ProjectName string
-		AgentName   string
+		Ctx             context.Context
+		OuID            string
+		ProjectName     string
+		AgentName       string
+		EnvironmentUUID uuid.UUID
 	}{
-		Ctx:         ctx,
-		OuID:        ouID,
-		ProjectName: projectName,
-		AgentName:   agentName,
+		Ctx:             ctx,
+		OuID:            ouID,
+		ProjectName:     projectName,
+		AgentName:       agentName,
+		EnvironmentUUID: environmentUUID,
 	}
-	mock.lockGetByAgent.Lock()
-	mock.calls.GetByAgent = append(mock.calls.GetByAgent, callInfo)
-	mock.lockGetByAgent.Unlock()
-	return mock.GetByAgentFunc(ctx, ouID, projectName, agentName)
+	mock.lockGet.Lock()
+	mock.calls.Get = append(mock.calls.Get, callInfo)
+	mock.lockGet.Unlock()
+	return mock.GetFunc(ctx, ouID, projectName, agentName, environmentUUID)
 }
 
-// GetByAgentCalls gets all the calls that were made to GetByAgent.
+// GetCalls gets all the calls that were made to Get.
 // Check the length with:
 //
-//	len(mockedAgentPublicationRepository.GetByAgentCalls())
-func (mock *AgentPublicationRepositoryMock) GetByAgentCalls() []struct {
-	Ctx         context.Context
-	OuID        string
-	ProjectName string
-	AgentName   string
+//	len(mockedAgentPublicationRepository.GetCalls())
+func (mock *AgentPublicationRepositoryMock) GetCalls() []struct {
+	Ctx             context.Context
+	OuID            string
+	ProjectName     string
+	AgentName       string
+	EnvironmentUUID uuid.UUID
 } {
 	var calls []struct {
-		Ctx         context.Context
-		OuID        string
-		ProjectName string
-		AgentName   string
+		Ctx             context.Context
+		OuID            string
+		ProjectName     string
+		AgentName       string
+		EnvironmentUUID uuid.UUID
 	}
-	mock.lockGetByAgent.RLock()
-	calls = mock.calls.GetByAgent
-	mock.lockGetByAgent.RUnlock()
+	mock.lockGet.RLock()
+	calls = mock.calls.Get
+	mock.lockGet.RUnlock()
 	return calls
 }
 
-// GetByID calls GetByIDFunc.
-func (mock *AgentPublicationRepositoryMock) GetByID(ctx context.Context, ouID string, id uuid.UUID) (*models.AgentPublication, error) {
-	if mock.GetByIDFunc == nil {
-		panic("AgentPublicationRepositoryMock.GetByIDFunc: method is nil but AgentPublicationRepository.GetByID was just called")
+// GetInListing calls GetInListingFunc.
+func (mock *AgentPublicationRepositoryMock) GetInListing(ctx context.Context, ouID string, listingID uuid.UUID, id uuid.UUID) (*models.AgentPublication, error) {
+	if mock.GetInListingFunc == nil {
+		panic("AgentPublicationRepositoryMock.GetInListingFunc: method is nil but AgentPublicationRepository.GetInListing was just called")
 	}
 	callInfo := struct {
-		Ctx  context.Context
-		OuID string
-		ID   uuid.UUID
+		Ctx       context.Context
+		OuID      string
+		ListingID uuid.UUID
+		ID        uuid.UUID
 	}{
-		Ctx:  ctx,
-		OuID: ouID,
-		ID:   id,
+		Ctx:       ctx,
+		OuID:      ouID,
+		ListingID: listingID,
+		ID:        id,
 	}
-	mock.lockGetByID.Lock()
-	mock.calls.GetByID = append(mock.calls.GetByID, callInfo)
-	mock.lockGetByID.Unlock()
-	return mock.GetByIDFunc(ctx, ouID, id)
+	mock.lockGetInListing.Lock()
+	mock.calls.GetInListing = append(mock.calls.GetInListing, callInfo)
+	mock.lockGetInListing.Unlock()
+	return mock.GetInListingFunc(ctx, ouID, listingID, id)
 }
 
-// GetByIDCalls gets all the calls that were made to GetByID.
+// GetInListingCalls gets all the calls that were made to GetInListing.
 // Check the length with:
 //
-//	len(mockedAgentPublicationRepository.GetByIDCalls())
-func (mock *AgentPublicationRepositoryMock) GetByIDCalls() []struct {
-	Ctx  context.Context
-	OuID string
-	ID   uuid.UUID
+//	len(mockedAgentPublicationRepository.GetInListingCalls())
+func (mock *AgentPublicationRepositoryMock) GetInListingCalls() []struct {
+	Ctx       context.Context
+	OuID      string
+	ListingID uuid.UUID
+	ID        uuid.UUID
 } {
 	var calls []struct {
-		Ctx  context.Context
-		OuID string
-		ID   uuid.UUID
+		Ctx       context.Context
+		OuID      string
+		ListingID uuid.UUID
+		ID        uuid.UUID
 	}
-	mock.lockGetByID.RLock()
-	calls = mock.calls.GetByID
-	mock.lockGetByID.RUnlock()
+	mock.lockGetInListing.RLock()
+	calls = mock.calls.GetInListing
+	mock.lockGetInListing.RUnlock()
 	return calls
 }
 
-// List calls ListFunc.
-func (mock *AgentPublicationRepositoryMock) List(ctx context.Context, ouID string, filter models.AgentPublicationFilter) ([]models.AgentPublication, int64, error) {
-	if mock.ListFunc == nil {
-		panic("AgentPublicationRepositoryMock.ListFunc: method is nil but AgentPublicationRepository.List was just called")
+// ListForListings calls ListForListingsFunc.
+func (mock *AgentPublicationRepositoryMock) ListForListings(ctx context.Context, ouID string, listingIDs []uuid.UUID) ([]models.AgentPublication, error) {
+	if mock.ListForListingsFunc == nil {
+		panic("AgentPublicationRepositoryMock.ListForListingsFunc: method is nil but AgentPublicationRepository.ListForListings was just called")
 	}
 	callInfo := struct {
-		Ctx    context.Context
-		OuID   string
-		Filter models.AgentPublicationFilter
+		Ctx        context.Context
+		OuID       string
+		ListingIDs []uuid.UUID
 	}{
-		Ctx:    ctx,
-		OuID:   ouID,
-		Filter: filter,
+		Ctx:        ctx,
+		OuID:       ouID,
+		ListingIDs: listingIDs,
 	}
-	mock.lockList.Lock()
-	mock.calls.List = append(mock.calls.List, callInfo)
-	mock.lockList.Unlock()
-	return mock.ListFunc(ctx, ouID, filter)
+	mock.lockListForListings.Lock()
+	mock.calls.ListForListings = append(mock.calls.ListForListings, callInfo)
+	mock.lockListForListings.Unlock()
+	return mock.ListForListingsFunc(ctx, ouID, listingIDs)
 }
 
-// ListCalls gets all the calls that were made to List.
+// ListForListingsCalls gets all the calls that were made to ListForListings.
 // Check the length with:
 //
-//	len(mockedAgentPublicationRepository.ListCalls())
-func (mock *AgentPublicationRepositoryMock) ListCalls() []struct {
-	Ctx    context.Context
-	OuID   string
-	Filter models.AgentPublicationFilter
+//	len(mockedAgentPublicationRepository.ListForListingsCalls())
+func (mock *AgentPublicationRepositoryMock) ListForListingsCalls() []struct {
+	Ctx        context.Context
+	OuID       string
+	ListingIDs []uuid.UUID
 } {
 	var calls []struct {
-		Ctx    context.Context
-		OuID   string
-		Filter models.AgentPublicationFilter
+		Ctx        context.Context
+		OuID       string
+		ListingIDs []uuid.UUID
 	}
-	mock.lockList.RLock()
-	calls = mock.calls.List
-	mock.lockList.RUnlock()
-	return calls
-}
-
-// ListTags calls ListTagsFunc.
-func (mock *AgentPublicationRepositoryMock) ListTags(ctx context.Context, ouID string) ([]string, error) {
-	if mock.ListTagsFunc == nil {
-		panic("AgentPublicationRepositoryMock.ListTagsFunc: method is nil but AgentPublicationRepository.ListTags was just called")
-	}
-	callInfo := struct {
-		Ctx  context.Context
-		OuID string
-	}{
-		Ctx:  ctx,
-		OuID: ouID,
-	}
-	mock.lockListTags.Lock()
-	mock.calls.ListTags = append(mock.calls.ListTags, callInfo)
-	mock.lockListTags.Unlock()
-	return mock.ListTagsFunc(ctx, ouID)
-}
-
-// ListTagsCalls gets all the calls that were made to ListTags.
-// Check the length with:
-//
-//	len(mockedAgentPublicationRepository.ListTagsCalls())
-func (mock *AgentPublicationRepositoryMock) ListTagsCalls() []struct {
-	Ctx  context.Context
-	OuID string
-} {
-	var calls []struct {
-		Ctx  context.Context
-		OuID string
-	}
-	mock.lockListTags.RLock()
-	calls = mock.calls.ListTags
-	mock.lockListTags.RUnlock()
-	return calls
-}
-
-// Upsert calls UpsertFunc.
-func (mock *AgentPublicationRepositoryMock) Upsert(ctx context.Context, publication *models.AgentPublication) (*models.AgentPublication, error) {
-	if mock.UpsertFunc == nil {
-		panic("AgentPublicationRepositoryMock.UpsertFunc: method is nil but AgentPublicationRepository.Upsert was just called")
-	}
-	callInfo := struct {
-		Ctx         context.Context
-		Publication *models.AgentPublication
-	}{
-		Ctx:         ctx,
-		Publication: publication,
-	}
-	mock.lockUpsert.Lock()
-	mock.calls.Upsert = append(mock.calls.Upsert, callInfo)
-	mock.lockUpsert.Unlock()
-	return mock.UpsertFunc(ctx, publication)
-}
-
-// UpsertCalls gets all the calls that were made to Upsert.
-// Check the length with:
-//
-//	len(mockedAgentPublicationRepository.UpsertCalls())
-func (mock *AgentPublicationRepositoryMock) UpsertCalls() []struct {
-	Ctx         context.Context
-	Publication *models.AgentPublication
-} {
-	var calls []struct {
-		Ctx         context.Context
-		Publication *models.AgentPublication
-	}
-	mock.lockUpsert.RLock()
-	calls = mock.calls.Upsert
-	mock.lockUpsert.RUnlock()
+	mock.lockListForListings.RLock()
+	calls = mock.calls.ListForListings
+	mock.lockListForListings.RUnlock()
 	return calls
 }
 

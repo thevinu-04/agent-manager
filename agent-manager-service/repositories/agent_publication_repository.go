@@ -22,49 +22,44 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/wso2/agent-manager/agent-manager-service/models"
 )
 
-var (
-	// ErrAgentPublicationNotFound means the agent is not published (in that environment).
-	ErrAgentPublicationNotFound = errors.New("agent publication not found")
-	// ErrAgentPublishedFromOtherEnvironment means the agent is already published from a different
-	// environment; it must be unpublished there first.
-	ErrAgentPublishedFromOtherEnvironment = errors.New("agent is published from another environment")
-)
+// ErrAgentPublicationNotFound means the environment is not published as a version.
+var ErrAgentPublicationNotFound = errors.New("agent publication not found")
 
-// AgentPublicationRepository stores which agents are listed in the Agent Portal. Every query is
-// scoped by the caller's organization.
+// AgentPublicationRepository stores the versions of Agent Portal listings: the production
+// environments each agent is published from. A version has no tenant of its own, so every query
+// joins to its listing and filters on the listing's ou_id.
 //
 //go:generate moq -rm -fmt goimports -skip-ensure -pkg repomocks -out repomocks/agent_publication_repository_mock.go . AgentPublicationRepository:AgentPublicationRepositoryMock
 type AgentPublicationRepository interface {
 	// WithTx returns the repository bound to tx, so its writes commit or roll back with the caller's.
 	WithTx(tx *gorm.DB) AgentPublicationRepository
 
-	// Upsert creates the agent's publication, or updates it when it is published from the same
-	// environment, keeping its ID and creation time. It returns ErrAgentPublishedFromOtherEnvironment,
-	// and writes nothing, when the agent is published from a different environment. CORSOriginAdded
-	// stays true once set, so a later update cannot forget an origin publishing added.
-	Upsert(ctx context.Context, publication *models.AgentPublication) (*models.AgentPublication, error)
+	// Add publishes the environment as a version of the agent's listing and bumps the listing's
+	// updated_at. ListingID on the input is ignored: the listing is found by agent. When the
+	// environment is already a version it changes nothing and returns that version with created
+	// false. It returns ErrAgentPortalListingNotFound when the agent has no listing.
+	Add(ctx context.Context, ouID, projectName, agentName string, version *models.AgentPublication) (*models.AgentPublication, bool, error)
 
-	// GetByAgent returns the agent's publication, whichever environment it is in.
-	GetByAgent(ctx context.Context, ouID, projectName, agentName string) (*models.AgentPublication, error)
-	// GetByID returns the publication the portal addresses by ID.
-	GetByID(ctx context.Context, ouID string, id uuid.UUID) (*models.AgentPublication, error)
-	// List returns one page of the organization's publications, newest update first, and the
-	// number matching the filter.
-	List(ctx context.Context, ouID string, filter models.AgentPublicationFilter) ([]models.AgentPublication, int64, error)
-	// ListTags returns every tag used by the organization's publications, sorted.
-	ListTags(ctx context.Context, ouID string) ([]string, error)
+	// Get returns the agent's version in the environment.
+	Get(ctx context.Context, ouID, projectName, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error)
+	// GetInListing returns a version the portal addresses by listing and version ID. It returns
+	// ErrAgentPublicationNotFound when the version is not one of the listing's.
+	GetInListing(ctx context.Context, ouID string, listingID, id uuid.UUID) (*models.AgentPublication, error)
+	// ListForListings returns the versions of the given listings, grouped by listing, oldest first.
+	ListForListings(ctx context.Context, ouID string, listingIDs []uuid.UUID) ([]models.AgentPublication, error)
 
-	// Delete removes the agent's publication in the environment and returns the removed row.
-	// It returns ErrAgentPublicationNotFound when the agent is not published there.
+	// Delete removes the agent's version in the environment and returns the removed row. The
+	// listing stays, even when it has no versions left. It returns ErrAgentPublicationNotFound
+	// when the environment is not published.
 	Delete(ctx context.Context, ouID, projectName, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error)
-	// DeleteForAgent removes a deleted agent's publication, if any.
-	DeleteForAgent(ctx context.Context, ouID, projectName, agentName string) error
-	// DeleteForEnvironment removes every publication in a deleted environment.
+	// DeleteForAgent removes every version of the agent's listing and returns them, oldest
+	// first, so the caller can clean up CORS before deleting the listing.
+	DeleteForAgent(ctx context.Context, ouID, projectName, agentName string) ([]models.AgentPublication, error)
+	// DeleteForEnvironment removes every version in a deleted environment. Emptied listings stay.
 	DeleteForEnvironment(ctx context.Context, ouID string, environmentUUID uuid.UUID) error
 }
 
@@ -81,56 +76,73 @@ func (r *agentPublicationRepository) WithTx(tx *gorm.DB) AgentPublicationReposit
 	return &agentPublicationRepository{db: tx}
 }
 
-// upsertAgentPublication decides "same environment updates, other environment conflicts" in one
-// statement: the WHERE on DO UPDATE skips the update for another environment, so RETURNING yields
-// no row. Reading first would race with a concurrent publish.
-const upsertAgentPublication = `
-INSERT INTO agent_publications (
-	ou_id, project_name, agent_name, environment_uuid, environment_name,
-	display_name, description, icon_url, tags, cors_origin_added, published_by
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?)
-ON CONFLICT (ou_id, project_name, agent_name) DO UPDATE SET
-	environment_name  = EXCLUDED.environment_name,
-	display_name      = EXCLUDED.display_name,
-	description       = EXCLUDED.description,
-	icon_url          = EXCLUDED.icon_url,
-	tags              = EXCLUDED.tags,
-	cors_origin_added = agent_publications.cors_origin_added OR EXCLUDED.cors_origin_added,
-	published_by      = EXCLUDED.published_by,
-	updated_at        = NOW()
-WHERE agent_publications.environment_uuid = EXCLUDED.environment_uuid
-RETURNING *`
+// addAgentPublication finds the listing, inserts the version and bumps the listing in one
+// statement, so a listing removed concurrently can't gain a version. It returns no row when the
+// agent has no listing or the environment is already a version.
+const addAgentPublication = `
+WITH listing AS (
+	SELECT id FROM agent_portal_listings
+	WHERE ou_id = ? AND project_name = ? AND agent_name = ?
+), inserted AS (
+	INSERT INTO agent_publications (
+		listing_id, environment_uuid, environment_name, cors_origin_added, published_by
+	)
+	SELECT listing.id, ?, ?, ?, ? FROM listing
+	ON CONFLICT (listing_id, environment_uuid) DO NOTHING
+	RETURNING *
+), touched AS (
+	UPDATE agent_portal_listings SET updated_at = NOW()
+	WHERE id IN (SELECT listing_id FROM inserted)
+)
+SELECT * FROM inserted`
 
-func (r *agentPublicationRepository) Upsert(ctx context.Context, p *models.AgentPublication) (*models.AgentPublication, error) {
-	tags := p.Tags
-	if tags == nil {
-		tags = []string{}
-	}
+func (r *agentPublicationRepository) Add(ctx context.Context, ouID, projectName, agentName string, v *models.AgentPublication) (*models.AgentPublication, bool, error) {
 	var row models.AgentPublication
-	result := r.db.WithContext(ctx).Raw(upsertAgentPublication,
-		p.OUID, p.ProjectName, p.AgentName, p.EnvironmentUUID, p.EnvironmentName,
-		p.DisplayName, p.Description, p.IconURL, toJSONArray(tags), p.CORSOriginAdded, p.PublishedBy,
+	result := r.db.WithContext(ctx).Raw(addAgentPublication,
+		ouID, projectName, agentName,
+		v.EnvironmentUUID, v.EnvironmentName, v.CORSOriginAdded, v.PublishedBy,
 	).Scan(&row)
 	if result.Error != nil {
-		return nil, result.Error
+		return nil, false, result.Error
 	}
-	if result.RowsAffected == 0 {
-		return nil, ErrAgentPublishedFromOtherEnvironment
+	if result.RowsAffected > 0 {
+		return &row, true, nil
 	}
-	return &row, nil
+
+	// Nothing was inserted: either the environment is already a version, or there is no listing.
+	existing, err := r.Get(ctx, ouID, projectName, agentName, v.EnvironmentUUID)
+	if errors.Is(err, ErrAgentPublicationNotFound) {
+		return nil, false, ErrAgentPortalListingNotFound
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return existing, false, nil
 }
 
-func (r *agentPublicationRepository) GetByAgent(ctx context.Context, ouID, projectName, agentName string) (*models.AgentPublication, error) {
-	return r.first(ctx, "ou_id = ? AND project_name = ? AND agent_name = ?", ouID, projectName, agentName)
+// byAgent scopes versions to one agent's listing in the organization.
+const byAgent = `listing_id IN (
+	SELECT id FROM agent_portal_listings WHERE ou_id = ? AND project_name = ? AND agent_name = ?)`
+
+// inOrg scopes versions to listings in the organization.
+const inOrg = `listing_id IN (SELECT id FROM agent_portal_listings WHERE ou_id = ?)`
+
+func (r *agentPublicationRepository) Get(ctx context.Context, ouID, projectName, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error) {
+	return firstVersion(r.db.WithContext(ctx).
+		Where(byAgent, ouID, projectName, agentName).
+		Where("environment_uuid = ?", environmentUUID))
 }
 
-func (r *agentPublicationRepository) GetByID(ctx context.Context, ouID string, id uuid.UUID) (*models.AgentPublication, error) {
-	return r.first(ctx, "ou_id = ? AND id = ?", ouID, id)
+func (r *agentPublicationRepository) GetInListing(ctx context.Context, ouID string, listingID, id uuid.UUID) (*models.AgentPublication, error) {
+	return firstVersion(r.db.WithContext(ctx).
+		Where(inOrg, ouID).
+		Where("listing_id = ? AND id = ?", listingID, id))
 }
 
-func (r *agentPublicationRepository) first(ctx context.Context, query string, args ...interface{}) (*models.AgentPublication, error) {
+// firstVersion returns the one version query matches, mapping no match to ErrAgentPublicationNotFound.
+func firstVersion(query *gorm.DB) (*models.AgentPublication, error) {
 	var row models.AgentPublication
-	err := r.db.WithContext(ctx).Where(query, args...).Take(&row).Error
+	err := query.Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrAgentPublicationNotFound
 	}
@@ -140,50 +152,29 @@ func (r *agentPublicationRepository) first(ctx context.Context, query string, ar
 	return &row, nil
 }
 
-func (r *agentPublicationRepository) List(ctx context.Context, ouID string, filter models.AgentPublicationFilter) ([]models.AgentPublication, int64, error) {
-	query := r.db.WithContext(ctx).Model(&models.AgentPublication{}).Where("ou_id = ?", ouID)
-	if filter.Search != "" {
-		search := "%" + escapeLikePattern(filter.Search) + "%"
-		query = query.Where("(display_name ILIKE ? OR description ILIKE ?)", search, search)
+func (r *agentPublicationRepository) ListForListings(ctx context.Context, ouID string, listingIDs []uuid.UUID) ([]models.AgentPublication, error) {
+	rows := []models.AgentPublication{}
+	if len(listingIDs) == 0 {
+		return rows, nil
 	}
-	if filter.Tag != "" {
-		query = query.Where("tags @> ?::jsonb", toJSONArray([]string{filter.Tag}))
-	}
-
-	var total int64
-	if err := query.Count(&total).Error; err != nil {
-		return nil, 0, err
-	}
-
-	var rows []models.AgentPublication
-	// id breaks ties so pages never overlap or skip rows.
-	err := query.Order("updated_at DESC, id ASC").Limit(filter.Limit).Offset(filter.Offset).Find(&rows).Error
-	if err != nil {
-		return nil, 0, err
-	}
-	return rows, total, nil
-}
-
-func (r *agentPublicationRepository) ListTags(ctx context.Context, ouID string) ([]string, error) {
-	tags := []string{}
-	err := r.db.WithContext(ctx).Raw(`
-		SELECT DISTINCT t.tag
-		FROM agent_publications p
-		CROSS JOIN LATERAL jsonb_array_elements_text(p.tags) AS t(tag)
-		WHERE p.ou_id = ?
-		ORDER BY t.tag`, ouID).Scan(&tags).Error
+	err := r.db.WithContext(ctx).
+		Where(inOrg, ouID).
+		Where("listing_id IN ?", listingIDs).
+		// id breaks ties between versions published in the same instant.
+		Order("listing_id, created_at ASC, id ASC").
+		Find(&rows).Error
 	if err != nil {
 		return nil, err
 	}
-	return tags, nil
+	return rows, nil
 }
 
 func (r *agentPublicationRepository) Delete(ctx context.Context, ouID, projectName, agentName string, environmentUUID uuid.UUID) (*models.AgentPublication, error) {
 	var row models.AgentPublication
-	result := r.db.WithContext(ctx).Clauses(clause.Returning{}).
-		Where("ou_id = ? AND project_name = ? AND agent_name = ? AND environment_uuid = ?",
-			ouID, projectName, agentName, environmentUUID).
-		Delete(&row)
+	result := r.db.WithContext(ctx).Raw(`
+		DELETE FROM agent_publications
+		WHERE `+byAgent+` AND environment_uuid = ?
+		RETURNING *`, ouID, projectName, agentName, environmentUUID).Scan(&row)
 	if result.Error != nil {
 		return nil, result.Error
 	}
@@ -193,12 +184,25 @@ func (r *agentPublicationRepository) Delete(ctx context.Context, ouID, projectNa
 	return &row, nil
 }
 
-func (r *agentPublicationRepository) DeleteForAgent(ctx context.Context, ouID, projectName, agentName string) error {
-	return r.db.WithContext(ctx).
-		Where("ou_id = ? AND project_name = ? AND agent_name = ?", ouID, projectName, agentName).
-		Delete(&models.AgentPublication{}).Error
+func (r *agentPublicationRepository) DeleteForAgent(ctx context.Context, ouID, projectName, agentName string) ([]models.AgentPublication, error) {
+	rows := []models.AgentPublication{}
+	// RETURNING has no ORDER BY, so the CTE sorts the removed rows.
+	err := r.db.WithContext(ctx).Raw(`
+		WITH removed AS (
+			DELETE FROM agent_publications
+			WHERE `+byAgent+`
+			RETURNING *
+		)
+		SELECT * FROM removed ORDER BY created_at ASC, id ASC`, ouID, projectName, agentName).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 func (r *agentPublicationRepository) DeleteForEnvironment(ctx context.Context, ouID string, environmentUUID uuid.UUID) error {
-	return deleteForEnvironment[models.AgentPublication](ctx, r.db, ouID, environmentUUID)
+	return r.db.WithContext(ctx).
+		Where(inOrg, ouID).
+		Where("environment_uuid = ?", environmentUUID).
+		Delete(&models.AgentPublication{}).Error
 }
