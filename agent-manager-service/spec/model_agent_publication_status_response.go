@@ -17,7 +17,7 @@ import (
 // checks if the AgentPublicationStatusResponse type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &AgentPublicationStatusResponse{}
 
-// AgentPublicationStatusResponse Whether the agent is published from this environment, and whether it could be.
+// AgentPublicationStatusResponse Whether this environment is published as a version, and whether it could be.
 type AgentPublicationStatusResponse struct {
 	Published   bool                        `json:"published"`
 	Publication *AgentPublication           `json:"publication,omitempty"`

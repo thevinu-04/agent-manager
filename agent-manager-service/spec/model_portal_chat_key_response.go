@@ -20,13 +20,13 @@ var _ MappedNullable = &PortalChatKeyResponse{}
 
 // PortalChatKeyResponse What the portal needs to chat with the agent directly through its gateway. The browser sends POST {chatUrl} with the X-API-Key header and the chat-api body. Nothing here is stored by the portal beyond the browser tab.
 type PortalChatKeyResponse struct {
-	// Short-lived API key for this user and agent, sent as the X-API-Key header.
+	// Short-lived API key for this user and version, sent as the X-API-Key header.
 	ApiKey string `json:"apiKey"`
 	// When the key expires (RFC 3339); the portal requests a new key before then.
 	ExpiresAt time.Time `json:"expiresAt"`
-	// Whether every gateway serving the agent's environment had a live connection to the control plane when the key was issued. When false, the key works only once the gateway reconnects.
+	// Whether every gateway serving the version's environment had a live connection to the control plane when the key was issued. When false, the key works only once the gateway reconnects.
 	GatewayConnected bool `json:"gatewayConnected"`
-	// The agent's chat endpoint on the production gateway.
+	// The chat endpoint of the build currently deployed in the version's environment.
 	ChatUrl string `json:"chatUrl"`
 }
 

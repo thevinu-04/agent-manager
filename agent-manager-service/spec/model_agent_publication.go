@@ -18,19 +18,16 @@ import (
 // checks if the AgentPublication type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &AgentPublication{}
 
-// AgentPublication An agent published to the Agent Portal from one production environment.
+// AgentPublication One production environment of an agent published to the Agent Portal (a version).
 type AgentPublication struct {
-	// Publication ID; the portal addresses agents by it.
-	Id          string `json:"id"`
-	ProjectName string `json:"projectName"`
-	AgentName   string `json:"agentName"`
-	// The production environment the agent is published from.
-	EnvironmentName string   `json:"environmentName"`
-	DisplayName     string   `json:"displayName"`
-	Description     string   `json:"description"`
-	IconUrl         *string  `json:"iconUrl,omitempty"`
-	Tags            []string `json:"tags"`
-	// User ID of whoever last published or updated the publication.
+	// Version (publication) ID.
+	Id string `json:"id"`
+	// The agent's listing, which holds the details portal users see.
+	ListingId     string `json:"listingId"`
+	EnvironmentId string `json:"environmentId"`
+	// The production environment this version is published from.
+	EnvironmentName string `json:"environmentName"`
+	// User ID of whoever published the version.
 	PublishedBy string    `json:"publishedBy"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
@@ -40,15 +37,12 @@ type AgentPublication struct {
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewAgentPublication(id string, projectName string, agentName string, environmentName string, displayName string, description string, tags []string, publishedBy string, createdAt time.Time, updatedAt time.Time) *AgentPublication {
+func NewAgentPublication(id string, listingId string, environmentId string, environmentName string, publishedBy string, createdAt time.Time, updatedAt time.Time) *AgentPublication {
 	this := AgentPublication{}
 	this.Id = id
-	this.ProjectName = projectName
-	this.AgentName = agentName
+	this.ListingId = listingId
+	this.EnvironmentId = environmentId
 	this.EnvironmentName = environmentName
-	this.DisplayName = displayName
-	this.Description = description
-	this.Tags = tags
 	this.PublishedBy = publishedBy
 	this.CreatedAt = createdAt
 	this.UpdatedAt = updatedAt
@@ -87,52 +81,52 @@ func (o *AgentPublication) SetId(v string) {
 	o.Id = v
 }
 
-// GetProjectName returns the ProjectName field value
-func (o *AgentPublication) GetProjectName() string {
+// GetListingId returns the ListingId field value
+func (o *AgentPublication) GetListingId() string {
 	if o == nil {
 		var ret string
 		return ret
 	}
 
-	return o.ProjectName
+	return o.ListingId
 }
 
-// GetProjectNameOk returns a tuple with the ProjectName field value
+// GetListingIdOk returns a tuple with the ListingId field value
 // and a boolean to check if the value has been set.
-func (o *AgentPublication) GetProjectNameOk() (*string, bool) {
+func (o *AgentPublication) GetListingIdOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.ProjectName, true
+	return &o.ListingId, true
 }
 
-// SetProjectName sets field value
-func (o *AgentPublication) SetProjectName(v string) {
-	o.ProjectName = v
+// SetListingId sets field value
+func (o *AgentPublication) SetListingId(v string) {
+	o.ListingId = v
 }
 
-// GetAgentName returns the AgentName field value
-func (o *AgentPublication) GetAgentName() string {
+// GetEnvironmentId returns the EnvironmentId field value
+func (o *AgentPublication) GetEnvironmentId() string {
 	if o == nil {
 		var ret string
 		return ret
 	}
 
-	return o.AgentName
+	return o.EnvironmentId
 }
 
-// GetAgentNameOk returns a tuple with the AgentName field value
+// GetEnvironmentIdOk returns a tuple with the EnvironmentId field value
 // and a boolean to check if the value has been set.
-func (o *AgentPublication) GetAgentNameOk() (*string, bool) {
+func (o *AgentPublication) GetEnvironmentIdOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
-	return &o.AgentName, true
+	return &o.EnvironmentId, true
 }
 
-// SetAgentName sets field value
-func (o *AgentPublication) SetAgentName(v string) {
-	o.AgentName = v
+// SetEnvironmentId sets field value
+func (o *AgentPublication) SetEnvironmentId(v string) {
+	o.EnvironmentId = v
 }
 
 // GetEnvironmentName returns the EnvironmentName field value
@@ -157,110 +151,6 @@ func (o *AgentPublication) GetEnvironmentNameOk() (*string, bool) {
 // SetEnvironmentName sets field value
 func (o *AgentPublication) SetEnvironmentName(v string) {
 	o.EnvironmentName = v
-}
-
-// GetDisplayName returns the DisplayName field value
-func (o *AgentPublication) GetDisplayName() string {
-	if o == nil {
-		var ret string
-		return ret
-	}
-
-	return o.DisplayName
-}
-
-// GetDisplayNameOk returns a tuple with the DisplayName field value
-// and a boolean to check if the value has been set.
-func (o *AgentPublication) GetDisplayNameOk() (*string, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return &o.DisplayName, true
-}
-
-// SetDisplayName sets field value
-func (o *AgentPublication) SetDisplayName(v string) {
-	o.DisplayName = v
-}
-
-// GetDescription returns the Description field value
-func (o *AgentPublication) GetDescription() string {
-	if o == nil {
-		var ret string
-		return ret
-	}
-
-	return o.Description
-}
-
-// GetDescriptionOk returns a tuple with the Description field value
-// and a boolean to check if the value has been set.
-func (o *AgentPublication) GetDescriptionOk() (*string, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return &o.Description, true
-}
-
-// SetDescription sets field value
-func (o *AgentPublication) SetDescription(v string) {
-	o.Description = v
-}
-
-// GetIconUrl returns the IconUrl field value if set, zero value otherwise.
-func (o *AgentPublication) GetIconUrl() string {
-	if o == nil || IsNil(o.IconUrl) {
-		var ret string
-		return ret
-	}
-	return *o.IconUrl
-}
-
-// GetIconUrlOk returns a tuple with the IconUrl field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *AgentPublication) GetIconUrlOk() (*string, bool) {
-	if o == nil || IsNil(o.IconUrl) {
-		return nil, false
-	}
-	return o.IconUrl, true
-}
-
-// HasIconUrl returns a boolean if a field has been set.
-func (o *AgentPublication) HasIconUrl() bool {
-	if o != nil && !IsNil(o.IconUrl) {
-		return true
-	}
-
-	return false
-}
-
-// SetIconUrl gets a reference to the given string and assigns it to the IconUrl field.
-func (o *AgentPublication) SetIconUrl(v string) {
-	o.IconUrl = &v
-}
-
-// GetTags returns the Tags field value
-func (o *AgentPublication) GetTags() []string {
-	if o == nil {
-		var ret []string
-		return ret
-	}
-
-	return o.Tags
-}
-
-// GetTagsOk returns a tuple with the Tags field value
-// and a boolean to check if the value has been set.
-func (o *AgentPublication) GetTagsOk() ([]string, bool) {
-	if o == nil {
-		return nil, false
-	}
-	return o.Tags, true
-}
-
-// SetTags sets field value
-func (o *AgentPublication) SetTags(v []string) {
-	o.Tags = v
 }
 
 // GetPublishedBy returns the PublishedBy field value
@@ -346,15 +236,9 @@ func (o AgentPublication) MarshalJSON() ([]byte, error) {
 func (o AgentPublication) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["id"] = o.Id
-	toSerialize["projectName"] = o.ProjectName
-	toSerialize["agentName"] = o.AgentName
+	toSerialize["listingId"] = o.ListingId
+	toSerialize["environmentId"] = o.EnvironmentId
 	toSerialize["environmentName"] = o.EnvironmentName
-	toSerialize["displayName"] = o.DisplayName
-	toSerialize["description"] = o.Description
-	if !IsNil(o.IconUrl) {
-		toSerialize["iconUrl"] = o.IconUrl
-	}
-	toSerialize["tags"] = o.Tags
 	toSerialize["publishedBy"] = o.PublishedBy
 	toSerialize["createdAt"] = o.CreatedAt
 	toSerialize["updatedAt"] = o.UpdatedAt

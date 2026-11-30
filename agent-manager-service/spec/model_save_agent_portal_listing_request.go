@@ -14,41 +14,39 @@ import (
 	"encoding/json"
 )
 
-// checks if the PublishAgentRequest type satisfies the MappedNullable interface at compile time
-var _ MappedNullable = &PublishAgentRequest{}
+// checks if the SaveAgentPortalListingRequest type satisfies the MappedNullable interface at compile time
+var _ MappedNullable = &SaveAgentPortalListingRequest{}
 
-// PublishAgentRequest How the agent appears in the Agent Portal catalog.
-type PublishAgentRequest struct {
+// SaveAgentPortalListingRequest How the agent appears in the Agent Portal catalog, shared by every version.
+type SaveAgentPortalListingRequest struct {
 	// Name shown to portal users.
 	DisplayName string `json:"displayName"`
 	// Plain-text summary of what the agent helps with, shown on its card and page.
 	Description *string `json:"description,omitempty"`
-	// Optional https URL of a square icon. Portal cards fall back to the display name's initials.
-	IconUrl *string `json:"iconUrl,omitempty"`
 	// Optional labels portal users can filter by, such as \"HR\" or \"IT\".
 	Tags []string `json:"tags,omitempty"`
 }
 
-// NewPublishAgentRequest instantiates a new PublishAgentRequest object
+// NewSaveAgentPortalListingRequest instantiates a new SaveAgentPortalListingRequest object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewPublishAgentRequest(displayName string) *PublishAgentRequest {
-	this := PublishAgentRequest{}
+func NewSaveAgentPortalListingRequest(displayName string) *SaveAgentPortalListingRequest {
+	this := SaveAgentPortalListingRequest{}
 	this.DisplayName = displayName
 	return &this
 }
 
-// NewPublishAgentRequestWithDefaults instantiates a new PublishAgentRequest object
+// NewSaveAgentPortalListingRequestWithDefaults instantiates a new SaveAgentPortalListingRequest object
 // This constructor will only assign default values to properties that have it defined,
 // but it doesn't guarantee that properties required by API are set
-func NewPublishAgentRequestWithDefaults() *PublishAgentRequest {
-	this := PublishAgentRequest{}
+func NewSaveAgentPortalListingRequestWithDefaults() *SaveAgentPortalListingRequest {
+	this := SaveAgentPortalListingRequest{}
 	return &this
 }
 
 // GetDisplayName returns the DisplayName field value
-func (o *PublishAgentRequest) GetDisplayName() string {
+func (o *SaveAgentPortalListingRequest) GetDisplayName() string {
 	if o == nil {
 		var ret string
 		return ret
@@ -59,7 +57,7 @@ func (o *PublishAgentRequest) GetDisplayName() string {
 
 // GetDisplayNameOk returns a tuple with the DisplayName field value
 // and a boolean to check if the value has been set.
-func (o *PublishAgentRequest) GetDisplayNameOk() (*string, bool) {
+func (o *SaveAgentPortalListingRequest) GetDisplayNameOk() (*string, bool) {
 	if o == nil {
 		return nil, false
 	}
@@ -67,12 +65,12 @@ func (o *PublishAgentRequest) GetDisplayNameOk() (*string, bool) {
 }
 
 // SetDisplayName sets field value
-func (o *PublishAgentRequest) SetDisplayName(v string) {
+func (o *SaveAgentPortalListingRequest) SetDisplayName(v string) {
 	o.DisplayName = v
 }
 
 // GetDescription returns the Description field value if set, zero value otherwise.
-func (o *PublishAgentRequest) GetDescription() string {
+func (o *SaveAgentPortalListingRequest) GetDescription() string {
 	if o == nil || IsNil(o.Description) {
 		var ret string
 		return ret
@@ -82,7 +80,7 @@ func (o *PublishAgentRequest) GetDescription() string {
 
 // GetDescriptionOk returns a tuple with the Description field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *PublishAgentRequest) GetDescriptionOk() (*string, bool) {
+func (o *SaveAgentPortalListingRequest) GetDescriptionOk() (*string, bool) {
 	if o == nil || IsNil(o.Description) {
 		return nil, false
 	}
@@ -90,7 +88,7 @@ func (o *PublishAgentRequest) GetDescriptionOk() (*string, bool) {
 }
 
 // HasDescription returns a boolean if a field has been set.
-func (o *PublishAgentRequest) HasDescription() bool {
+func (o *SaveAgentPortalListingRequest) HasDescription() bool {
 	if o != nil && !IsNil(o.Description) {
 		return true
 	}
@@ -99,44 +97,12 @@ func (o *PublishAgentRequest) HasDescription() bool {
 }
 
 // SetDescription gets a reference to the given string and assigns it to the Description field.
-func (o *PublishAgentRequest) SetDescription(v string) {
+func (o *SaveAgentPortalListingRequest) SetDescription(v string) {
 	o.Description = &v
 }
 
-// GetIconUrl returns the IconUrl field value if set, zero value otherwise.
-func (o *PublishAgentRequest) GetIconUrl() string {
-	if o == nil || IsNil(o.IconUrl) {
-		var ret string
-		return ret
-	}
-	return *o.IconUrl
-}
-
-// GetIconUrlOk returns a tuple with the IconUrl field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *PublishAgentRequest) GetIconUrlOk() (*string, bool) {
-	if o == nil || IsNil(o.IconUrl) {
-		return nil, false
-	}
-	return o.IconUrl, true
-}
-
-// HasIconUrl returns a boolean if a field has been set.
-func (o *PublishAgentRequest) HasIconUrl() bool {
-	if o != nil && !IsNil(o.IconUrl) {
-		return true
-	}
-
-	return false
-}
-
-// SetIconUrl gets a reference to the given string and assigns it to the IconUrl field.
-func (o *PublishAgentRequest) SetIconUrl(v string) {
-	o.IconUrl = &v
-}
-
 // GetTags returns the Tags field value if set, zero value otherwise.
-func (o *PublishAgentRequest) GetTags() []string {
+func (o *SaveAgentPortalListingRequest) GetTags() []string {
 	if o == nil || IsNil(o.Tags) {
 		var ret []string
 		return ret
@@ -146,7 +112,7 @@ func (o *PublishAgentRequest) GetTags() []string {
 
 // GetTagsOk returns a tuple with the Tags field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *PublishAgentRequest) GetTagsOk() ([]string, bool) {
+func (o *SaveAgentPortalListingRequest) GetTagsOk() ([]string, bool) {
 	if o == nil || IsNil(o.Tags) {
 		return nil, false
 	}
@@ -154,7 +120,7 @@ func (o *PublishAgentRequest) GetTagsOk() ([]string, bool) {
 }
 
 // HasTags returns a boolean if a field has been set.
-func (o *PublishAgentRequest) HasTags() bool {
+func (o *SaveAgentPortalListingRequest) HasTags() bool {
 	if o != nil && !IsNil(o.Tags) {
 		return true
 	}
@@ -163,11 +129,11 @@ func (o *PublishAgentRequest) HasTags() bool {
 }
 
 // SetTags gets a reference to the given []string and assigns it to the Tags field.
-func (o *PublishAgentRequest) SetTags(v []string) {
+func (o *SaveAgentPortalListingRequest) SetTags(v []string) {
 	o.Tags = v
 }
 
-func (o PublishAgentRequest) MarshalJSON() ([]byte, error) {
+func (o SaveAgentPortalListingRequest) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
@@ -175,14 +141,11 @@ func (o PublishAgentRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal(toSerialize)
 }
 
-func (o PublishAgentRequest) ToMap() (map[string]interface{}, error) {
+func (o SaveAgentPortalListingRequest) ToMap() (map[string]interface{}, error) {
 	toSerialize := map[string]interface{}{}
 	toSerialize["displayName"] = o.DisplayName
 	if !IsNil(o.Description) {
 		toSerialize["description"] = o.Description
-	}
-	if !IsNil(o.IconUrl) {
-		toSerialize["iconUrl"] = o.IconUrl
 	}
 	if !IsNil(o.Tags) {
 		toSerialize["tags"] = o.Tags
@@ -190,38 +153,38 @@ func (o PublishAgentRequest) ToMap() (map[string]interface{}, error) {
 	return toSerialize, nil
 }
 
-type NullablePublishAgentRequest struct {
-	value *PublishAgentRequest
+type NullableSaveAgentPortalListingRequest struct {
+	value *SaveAgentPortalListingRequest
 	isSet bool
 }
 
-func (v NullablePublishAgentRequest) Get() *PublishAgentRequest {
+func (v NullableSaveAgentPortalListingRequest) Get() *SaveAgentPortalListingRequest {
 	return v.value
 }
 
-func (v *NullablePublishAgentRequest) Set(val *PublishAgentRequest) {
+func (v *NullableSaveAgentPortalListingRequest) Set(val *SaveAgentPortalListingRequest) {
 	v.value = val
 	v.isSet = true
 }
 
-func (v NullablePublishAgentRequest) IsSet() bool {
+func (v NullableSaveAgentPortalListingRequest) IsSet() bool {
 	return v.isSet
 }
 
-func (v *NullablePublishAgentRequest) Unset() {
+func (v *NullableSaveAgentPortalListingRequest) Unset() {
 	v.value = nil
 	v.isSet = false
 }
 
-func NewNullablePublishAgentRequest(val *PublishAgentRequest) *NullablePublishAgentRequest {
-	return &NullablePublishAgentRequest{value: val, isSet: true}
+func NewNullableSaveAgentPortalListingRequest(val *SaveAgentPortalListingRequest) *NullableSaveAgentPortalListingRequest {
+	return &NullableSaveAgentPortalListingRequest{value: val, isSet: true}
 }
 
-func (v NullablePublishAgentRequest) MarshalJSON() ([]byte, error) {
+func (v NullableSaveAgentPortalListingRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.value)
 }
 
-func (v *NullablePublishAgentRequest) UnmarshalJSON(src []byte) error {
+func (v *NullableSaveAgentPortalListingRequest) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }

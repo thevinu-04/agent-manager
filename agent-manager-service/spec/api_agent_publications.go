@@ -22,6 +22,161 @@ import (
 // AgentPublicationsAPIService AgentPublicationsAPI service
 type AgentPublicationsAPIService service
 
+type ApiGetAgentPortalListingRequest struct {
+	ctx        context.Context
+	ApiService *AgentPublicationsAPIService
+	orgName    string
+	projName   string
+	agentName  string
+}
+
+func (r ApiGetAgentPortalListingRequest) Execute() (*AgentPortalListing, *http.Response, error) {
+	return r.ApiService.GetAgentPortalListingExecute(r)
+}
+
+/*
+GetAgentPortalListing Get the agent's Agent Portal listing and its versions
+
+Returns the details portal users see for the agent, shared by every version, and each production environment it is published from (a version), oldest first. A listing with no versions is hidden from the portal catalog but still returned here.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param orgName Organization name/handle
+	@param projName Project name
+	@param agentName Agent name
+	@return ApiGetAgentPortalListingRequest
+*/
+func (a *AgentPublicationsAPIService) GetAgentPortalListing(ctx context.Context, orgName string, projName string, agentName string) ApiGetAgentPortalListingRequest {
+	return ApiGetAgentPortalListingRequest{
+		ApiService: a,
+		ctx:        ctx,
+		orgName:    orgName,
+		projName:   projName,
+		agentName:  agentName,
+	}
+}
+
+// Execute executes the request
+//
+//	@return AgentPortalListing
+func (a *AgentPublicationsAPIService) GetAgentPortalListingExecute(r ApiGetAgentPortalListingRequest) (*AgentPortalListing, *http.Response, error) {
+	var (
+		localVarHTTPMethod  = http.MethodGet
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue *AgentPortalListing
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "AgentPublicationsAPIService.GetAgentPortalListing")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing"
+	localVarPath = strings.Replace(localVarPath, "{"+"orgName"+"}", url.PathEscape(parameterValueToString(r.orgName, "orgName")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"projName"+"}", url.PathEscape(parameterValueToString(r.projName, "projName")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"agentName"+"}", url.PathEscape(parameterValueToString(r.agentName, "agentName")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 401 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 500 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
 type ApiGetAgentPublicationRequest struct {
 	ctx        context.Context
 	ApiService *AgentPublicationsAPIService
@@ -36,9 +191,9 @@ func (r ApiGetAgentPublicationRequest) Execute() (*AgentPublicationStatusRespons
 }
 
 /*
-GetAgentPublication Get whether the agent is published to the Agent Portal from this environment
+GetAgentPublication Get whether this environment is published to the Agent Portal as a version
 
-Returns the publication, if any, and the eligibility checks the agent must pass to be published from this environment. Unpublished agents return 200 with published false.
+Returns the version, if any, and the eligibility checks the agent must pass to be published from this environment. An unpublished environment returns 200 with published false.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param orgName Organization name/handle
@@ -181,39 +336,33 @@ func (a *AgentPublicationsAPIService) GetAgentPublicationExecute(r ApiGetAgentPu
 	return localVarReturnValue, localVarHTTPResponse, nil
 }
 
-type ApiPublishAgentRequest struct {
-	ctx                 context.Context
-	ApiService          *AgentPublicationsAPIService
-	orgName             string
-	projName            string
-	agentName           string
-	envID               string
-	publishAgentRequest *PublishAgentRequest
+type ApiPublishAgentVersionRequest struct {
+	ctx        context.Context
+	ApiService *AgentPublicationsAPIService
+	orgName    string
+	projName   string
+	agentName  string
+	envID      string
 }
 
-func (r ApiPublishAgentRequest) PublishAgentRequest(publishAgentRequest PublishAgentRequest) ApiPublishAgentRequest {
-	r.publishAgentRequest = &publishAgentRequest
-	return r
-}
-
-func (r ApiPublishAgentRequest) Execute() (*AgentPublication, *http.Response, error) {
-	return r.ApiService.PublishAgentExecute(r)
+func (r ApiPublishAgentVersionRequest) Execute() (*AgentPublication, *http.Response, error) {
+	return r.ApiService.PublishAgentVersionExecute(r)
 }
 
 /*
-PublishAgent Publish the agent to the Agent Portal, or update how it is listed
+PublishAgentVersion Publish this environment to the Agent Portal as a version
 
-Lists the agent in the organization's Agent Portal catalog. Only production environments qualify, and the agent must pass every eligibility check. Publishing adds the portal's origin to the agent's CORS allowed origins in this environment if it is missing. An agent has at most one publication; publishing from a second production environment is a conflict.
+Adds this production environment as a version of the agent's listing, which must already exist. The agent must pass every eligibility check here. Publishing adds the portal's origin to the agent's CORS allowed origins in this environment if it is missing. Publishing an environment that is already a version changes nothing and returns it.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param orgName Organization name/handle
 	@param projName Project name
 	@param agentName Agent name
 	@param envID Environment name
-	@return ApiPublishAgentRequest
+	@return ApiPublishAgentVersionRequest
 */
-func (a *AgentPublicationsAPIService) PublishAgent(ctx context.Context, orgName string, projName string, agentName string, envID string) ApiPublishAgentRequest {
-	return ApiPublishAgentRequest{
+func (a *AgentPublicationsAPIService) PublishAgentVersion(ctx context.Context, orgName string, projName string, agentName string, envID string) ApiPublishAgentVersionRequest {
+	return ApiPublishAgentVersionRequest{
 		ApiService: a,
 		ctx:        ctx,
 		orgName:    orgName,
@@ -226,7 +375,7 @@ func (a *AgentPublicationsAPIService) PublishAgent(ctx context.Context, orgName 
 // Execute executes the request
 //
 //	@return AgentPublication
-func (a *AgentPublicationsAPIService) PublishAgentExecute(r ApiPublishAgentRequest) (*AgentPublication, *http.Response, error) {
+func (a *AgentPublicationsAPIService) PublishAgentVersionExecute(r ApiPublishAgentVersionRequest) (*AgentPublication, *http.Response, error) {
 	var (
 		localVarHTTPMethod  = http.MethodPut
 		localVarPostBody    interface{}
@@ -234,7 +383,7 @@ func (a *AgentPublicationsAPIService) PublishAgentExecute(r ApiPublishAgentReque
 		localVarReturnValue *AgentPublication
 	)
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "AgentPublicationsAPIService.PublishAgent")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "AgentPublicationsAPIService.PublishAgentVersion")
 	if err != nil {
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
@@ -248,12 +397,9 @@ func (a *AgentPublicationsAPIService) PublishAgentExecute(r ApiPublishAgentReque
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
 	localVarFormParams := url.Values{}
-	if r.publishAgentRequest == nil {
-		return localVarReturnValue, nil, reportError("publishAgentRequest is required and must be specified")
-	}
 
 	// to determine the Content-Type header
-	localVarHTTPContentTypes := []string{"application/json"}
+	localVarHTTPContentTypes := []string{}
 
 	// set Content-Type header
 	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
@@ -269,8 +415,6 @@ func (a *AgentPublicationsAPIService) PublishAgentExecute(r ApiPublishAgentReque
 	if localVarHTTPHeaderAccept != "" {
 		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
 	}
-	// body params
-	localVarPostBody = r.publishAgentRequest
 	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
 	if err != nil {
 		return localVarReturnValue, nil, err
@@ -384,7 +528,349 @@ func (a *AgentPublicationsAPIService) PublishAgentExecute(r ApiPublishAgentReque
 	return localVarReturnValue, localVarHTTPResponse, nil
 }
 
-type ApiUnpublishAgentRequest struct {
+type ApiRemoveAgentPortalListingRequest struct {
+	ctx        context.Context
+	ApiService *AgentPublicationsAPIService
+	orgName    string
+	projName   string
+	agentName  string
+}
+
+func (r ApiRemoveAgentPortalListingRequest) Execute() (*http.Response, error) {
+	return r.ApiService.RemoveAgentPortalListingExecute(r)
+}
+
+/*
+RemoveAgentPortalListing Remove the agent from the Agent Portal
+
+Unpublishes every version and deletes the listing. Portal users can no longer get chat keys for the agent; keys already issued expire within 10 minutes. In each environment, the portal origin is removed from the agent's CORS only if publishing added it.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param orgName Organization name/handle
+	@param projName Project name
+	@param agentName Agent name
+	@return ApiRemoveAgentPortalListingRequest
+*/
+func (a *AgentPublicationsAPIService) RemoveAgentPortalListing(ctx context.Context, orgName string, projName string, agentName string) ApiRemoveAgentPortalListingRequest {
+	return ApiRemoveAgentPortalListingRequest{
+		ApiService: a,
+		ctx:        ctx,
+		orgName:    orgName,
+		projName:   projName,
+		agentName:  agentName,
+	}
+}
+
+// Execute executes the request
+func (a *AgentPublicationsAPIService) RemoveAgentPortalListingExecute(r ApiRemoveAgentPortalListingRequest) (*http.Response, error) {
+	var (
+		localVarHTTPMethod = http.MethodDelete
+		localVarPostBody   interface{}
+		formFiles          []formFile
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "AgentPublicationsAPIService.RemoveAgentPortalListing")
+	if err != nil {
+		return nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing"
+	localVarPath = strings.Replace(localVarPath, "{"+"orgName"+"}", url.PathEscape(parameterValueToString(r.orgName, "orgName")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"projName"+"}", url.PathEscape(parameterValueToString(r.projName, "projName")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"agentName"+"}", url.PathEscape(parameterValueToString(r.agentName, "agentName")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 401 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 500 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 503 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+		}
+		return localVarHTTPResponse, newErr
+	}
+
+	return localVarHTTPResponse, nil
+}
+
+type ApiSaveAgentPortalListingRequest struct {
+	ctx                           context.Context
+	ApiService                    *AgentPublicationsAPIService
+	orgName                       string
+	projName                      string
+	agentName                     string
+	saveAgentPortalListingRequest *SaveAgentPortalListingRequest
+}
+
+func (r ApiSaveAgentPortalListingRequest) SaveAgentPortalListingRequest(saveAgentPortalListingRequest SaveAgentPortalListingRequest) ApiSaveAgentPortalListingRequest {
+	r.saveAgentPortalListingRequest = &saveAgentPortalListingRequest
+	return r
+}
+
+func (r ApiSaveAgentPortalListingRequest) Execute() (*AgentPortalListing, *http.Response, error) {
+	return r.ApiService.SaveAgentPortalListingExecute(r)
+}
+
+/*
+SaveAgentPortalListing Create or update the agent's Agent Portal listing
+
+Saves the details portal users see for the agent. Saving does not publish anything: the listing appears in the portal catalog once at least one production environment is published as a version.
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param orgName Organization name/handle
+	@param projName Project name
+	@param agentName Agent name
+	@return ApiSaveAgentPortalListingRequest
+*/
+func (a *AgentPublicationsAPIService) SaveAgentPortalListing(ctx context.Context, orgName string, projName string, agentName string) ApiSaveAgentPortalListingRequest {
+	return ApiSaveAgentPortalListingRequest{
+		ApiService: a,
+		ctx:        ctx,
+		orgName:    orgName,
+		projName:   projName,
+		agentName:  agentName,
+	}
+}
+
+// Execute executes the request
+//
+//	@return AgentPortalListing
+func (a *AgentPublicationsAPIService) SaveAgentPortalListingExecute(r ApiSaveAgentPortalListingRequest) (*AgentPortalListing, *http.Response, error) {
+	var (
+		localVarHTTPMethod  = http.MethodPut
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue *AgentPortalListing
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "AgentPublicationsAPIService.SaveAgentPortalListing")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing"
+	localVarPath = strings.Replace(localVarPath, "{"+"orgName"+"}", url.PathEscape(parameterValueToString(r.orgName, "orgName")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"projName"+"}", url.PathEscape(parameterValueToString(r.projName, "projName")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"agentName"+"}", url.PathEscape(parameterValueToString(r.agentName, "agentName")), -1)
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+	if r.saveAgentPortalListingRequest == nil {
+		return localVarReturnValue, nil, reportError("saveAgentPortalListingRequest is required and must be specified")
+	}
+
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{"application/json"}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"application/json"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	// body params
+	localVarPostBody = r.saveAgentPortalListingRequest
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		if localVarHTTPResponse.StatusCode == 400 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 401 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 403 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 404 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 500 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+			return localVarReturnValue, localVarHTTPResponse, newErr
+		}
+		if localVarHTTPResponse.StatusCode == 503 {
+			var v ErrorResponse
+			err = a.client.decode(&v, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+			if err != nil {
+				newErr.error = err.Error()
+				return localVarReturnValue, localVarHTTPResponse, newErr
+			}
+			newErr.error = formatErrorMessage(localVarHTTPResponse.Status, &v)
+			newErr.model = v
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
+
+type ApiUnpublishAgentVersionRequest struct {
 	ctx        context.Context
 	ApiService *AgentPublicationsAPIService
 	orgName    string
@@ -393,24 +879,24 @@ type ApiUnpublishAgentRequest struct {
 	envID      string
 }
 
-func (r ApiUnpublishAgentRequest) Execute() (*http.Response, error) {
-	return r.ApiService.UnpublishAgentExecute(r)
+func (r ApiUnpublishAgentVersionRequest) Execute() (*http.Response, error) {
+	return r.ApiService.UnpublishAgentVersionExecute(r)
 }
 
 /*
-UnpublishAgent Remove the agent from the Agent Portal
+UnpublishAgentVersion Unpublish this environment's version from the Agent Portal
 
-Removes the agent from the portal catalog; portal users can no longer get chat keys for it. The portal origin is removed from the agent's CORS only if publishing added it.
+Removes this environment's version; portal users can no longer get chat keys for it. The portal origin is removed from the agent's CORS in this environment only if publishing added it. Removing the last version hides the listing from the portal catalog but keeps it.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param orgName Organization name/handle
 	@param projName Project name
 	@param agentName Agent name
 	@param envID Environment name
-	@return ApiUnpublishAgentRequest
+	@return ApiUnpublishAgentVersionRequest
 */
-func (a *AgentPublicationsAPIService) UnpublishAgent(ctx context.Context, orgName string, projName string, agentName string, envID string) ApiUnpublishAgentRequest {
-	return ApiUnpublishAgentRequest{
+func (a *AgentPublicationsAPIService) UnpublishAgentVersion(ctx context.Context, orgName string, projName string, agentName string, envID string) ApiUnpublishAgentVersionRequest {
+	return ApiUnpublishAgentVersionRequest{
 		ApiService: a,
 		ctx:        ctx,
 		orgName:    orgName,
@@ -421,14 +907,14 @@ func (a *AgentPublicationsAPIService) UnpublishAgent(ctx context.Context, orgNam
 }
 
 // Execute executes the request
-func (a *AgentPublicationsAPIService) UnpublishAgentExecute(r ApiUnpublishAgentRequest) (*http.Response, error) {
+func (a *AgentPublicationsAPIService) UnpublishAgentVersionExecute(r ApiUnpublishAgentVersionRequest) (*http.Response, error) {
 	var (
 		localVarHTTPMethod = http.MethodDelete
 		localVarPostBody   interface{}
 		formFiles          []formFile
 	)
 
-	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "AgentPublicationsAPIService.UnpublishAgent")
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "AgentPublicationsAPIService.UnpublishAgentVersion")
 	if err != nil {
 		return nil, &GenericOpenAPIError{error: err.Error()}
 	}

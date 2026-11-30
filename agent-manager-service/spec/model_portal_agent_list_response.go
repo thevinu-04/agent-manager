@@ -20,7 +20,7 @@ var _ MappedNullable = &PortalAgentListResponse{}
 // PortalAgentListResponse struct for PortalAgentListResponse
 type PortalAgentListResponse struct {
 	Agents []PortalAgent `json:"agents"`
-	// Every tag used by a published agent in the organization, for the tag filter.
+	// Every tag used by a listed agent in the organization, for the tag filter.
 	Tags []string `json:"tags"`
 	// Total number of published agents matching the query
 	Total  int32 `json:"total"`

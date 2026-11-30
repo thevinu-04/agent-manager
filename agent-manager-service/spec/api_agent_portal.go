@@ -23,10 +23,10 @@ import (
 type AgentPortalAPIService service
 
 type ApiGetPortalAgentRequest struct {
-	ctx           context.Context
-	ApiService    *AgentPortalAPIService
-	orgName       string
-	publicationId string
+	ctx        context.Context
+	ApiService *AgentPortalAPIService
+	orgName    string
+	listingId  string
 }
 
 func (r ApiGetPortalAgentRequest) Execute() (*PortalAgent, *http.Response, error) {
@@ -34,19 +34,19 @@ func (r ApiGetPortalAgentRequest) Execute() (*PortalAgent, *http.Response, error
 }
 
 /*
-GetPortalAgent Get a published agent
+GetPortalAgent Get a published agent and its versions
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param orgName Organization name/handle
-	@param publicationId Publication ID
+	@param listingId Listing ID
 	@return ApiGetPortalAgentRequest
 */
-func (a *AgentPortalAPIService) GetPortalAgent(ctx context.Context, orgName string, publicationId string) ApiGetPortalAgentRequest {
+func (a *AgentPortalAPIService) GetPortalAgent(ctx context.Context, orgName string, listingId string) ApiGetPortalAgentRequest {
 	return ApiGetPortalAgentRequest{
-		ApiService:    a,
-		ctx:           ctx,
-		orgName:       orgName,
-		publicationId: publicationId,
+		ApiService: a,
+		ctx:        ctx,
+		orgName:    orgName,
+		listingId:  listingId,
 	}
 }
 
@@ -66,9 +66,9 @@ func (a *AgentPortalAPIService) GetPortalAgentExecute(r ApiGetPortalAgentRequest
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/orgs/{orgName}/portal/agents/{publicationId}"
+	localVarPath := localBasePath + "/orgs/{orgName}/portal/agents/{listingId}"
 	localVarPath = strings.Replace(localVarPath, "{"+"orgName"+"}", url.PathEscape(parameterValueToString(r.orgName, "orgName")), -1)
-	localVarPath = strings.Replace(localVarPath, "{"+"publicationId"+"}", url.PathEscape(parameterValueToString(r.publicationId, "publicationId")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"listingId"+"}", url.PathEscape(parameterValueToString(r.listingId, "listingId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
 	localVarQueryParams := url.Values{}
@@ -175,6 +175,7 @@ type ApiIssuePortalChatKeyRequest struct {
 	ctx           context.Context
 	ApiService    *AgentPortalAPIService
 	orgName       string
+	listingId     string
 	publicationId string
 }
 
@@ -183,20 +184,22 @@ func (r ApiIssuePortalChatKeyRequest) Execute() (*PortalChatKeyResponse, *http.R
 }
 
 /*
-IssuePortalChatKey Issue or rotate the caller's short-lived chat key for a published agent
+IssuePortalChatKey Issue or rotate the caller's short-lived chat key for one version of a published agent
 
-Mints a 10-minute API key for the calling user and this agent, rotating the user's previous one, and returns it with the agent's chat URL. The portal calls the agent's gateway directly with it; chat traffic never passes through this service. Chat keys are hidden from the agent's API key listings.
+Mints a 10-minute API key for the calling user and this version, rotating the user's previous one for it, and returns it with the chat URL of the build currently deployed in the version's environment. The portal calls the agent's gateway directly with it; chat traffic never passes through this service. Chat keys are hidden from the agent's API key listings.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param orgName Organization name/handle
-	@param publicationId Publication ID
+	@param listingId Listing ID
+	@param publicationId Version (publication) ID
 	@return ApiIssuePortalChatKeyRequest
 */
-func (a *AgentPortalAPIService) IssuePortalChatKey(ctx context.Context, orgName string, publicationId string) ApiIssuePortalChatKeyRequest {
+func (a *AgentPortalAPIService) IssuePortalChatKey(ctx context.Context, orgName string, listingId string, publicationId string) ApiIssuePortalChatKeyRequest {
 	return ApiIssuePortalChatKeyRequest{
 		ApiService:    a,
 		ctx:           ctx,
 		orgName:       orgName,
+		listingId:     listingId,
 		publicationId: publicationId,
 	}
 }
@@ -217,8 +220,9 @@ func (a *AgentPortalAPIService) IssuePortalChatKeyExecute(r ApiIssuePortalChatKe
 		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
 	}
 
-	localVarPath := localBasePath + "/orgs/{orgName}/portal/agents/{publicationId}/chat-key"
+	localVarPath := localBasePath + "/orgs/{orgName}/portal/agents/{listingId}/versions/{publicationId}/chat-key"
 	localVarPath = strings.Replace(localVarPath, "{"+"orgName"+"}", url.PathEscape(parameterValueToString(r.orgName, "orgName")), -1)
+	localVarPath = strings.Replace(localVarPath, "{"+"listingId"+"}", url.PathEscape(parameterValueToString(r.listingId, "listingId")), -1)
 	localVarPath = strings.Replace(localVarPath, "{"+"publicationId"+"}", url.PathEscape(parameterValueToString(r.publicationId, "publicationId")), -1)
 
 	localVarHeaderParams := make(map[string]string)
@@ -385,7 +389,7 @@ func (r ApiListPortalAgentsRequest) Execute() (*PortalAgentListResponse, *http.R
 /*
 ListPortalAgents List agents published to the Agent Portal
 
-Every agent published in the organization, newest update first.
+One entry per agent with at least one published version, newest update first, each with its versions.
 
 	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
 	@param orgName Organization name/handle

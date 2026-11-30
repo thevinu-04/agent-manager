@@ -18,24 +18,25 @@ import (
 // checks if the PortalAgent type satisfies the MappedNullable interface at compile time
 var _ MappedNullable = &PortalAgent{}
 
-// PortalAgent A published agent as portal users see it.
+// PortalAgent A published agent as portal users see it. Never includes project, agent or environment names or IDs.
 type PortalAgent struct {
-	// Publication ID.
+	// Listing ID.
 	Id          string    `json:"id"`
 	DisplayName string    `json:"displayName"`
 	Description string    `json:"description"`
-	IconUrl     *string   `json:"iconUrl,omitempty"`
 	Tags        []string  `json:"tags"`
 	UpdatedAt   time.Time `json:"updatedAt"`
-	// False when the agent is suspended or undeployed, its CORS no longer allows the portal's origin, or API-key security is off. The agent stays listed so portal users can see it, but a chat key request returns 409 until its owner fixes it.
+	// True when at least one version is available. An agent whose versions are all unavailable stays listed so portal users can see it.
 	Available bool `json:"available"`
+	// Published versions, oldest first; never empty. The portal preselects the oldest available one.
+	Versions []PortalAgentVersion `json:"versions"`
 }
 
 // NewPortalAgent instantiates a new PortalAgent object
 // This constructor will assign default values to properties that have it defined,
 // and makes sure properties required by API are set, but the set of arguments
 // will change when the set of required properties is changed
-func NewPortalAgent(id string, displayName string, description string, tags []string, updatedAt time.Time, available bool) *PortalAgent {
+func NewPortalAgent(id string, displayName string, description string, tags []string, updatedAt time.Time, available bool, versions []PortalAgentVersion) *PortalAgent {
 	this := PortalAgent{}
 	this.Id = id
 	this.DisplayName = displayName
@@ -43,6 +44,7 @@ func NewPortalAgent(id string, displayName string, description string, tags []st
 	this.Tags = tags
 	this.UpdatedAt = updatedAt
 	this.Available = available
+	this.Versions = versions
 	return &this
 }
 
@@ -126,38 +128,6 @@ func (o *PortalAgent) SetDescription(v string) {
 	o.Description = v
 }
 
-// GetIconUrl returns the IconUrl field value if set, zero value otherwise.
-func (o *PortalAgent) GetIconUrl() string {
-	if o == nil || IsNil(o.IconUrl) {
-		var ret string
-		return ret
-	}
-	return *o.IconUrl
-}
-
-// GetIconUrlOk returns a tuple with the IconUrl field value if set, nil otherwise
-// and a boolean to check if the value has been set.
-func (o *PortalAgent) GetIconUrlOk() (*string, bool) {
-	if o == nil || IsNil(o.IconUrl) {
-		return nil, false
-	}
-	return o.IconUrl, true
-}
-
-// HasIconUrl returns a boolean if a field has been set.
-func (o *PortalAgent) HasIconUrl() bool {
-	if o != nil && !IsNil(o.IconUrl) {
-		return true
-	}
-
-	return false
-}
-
-// SetIconUrl gets a reference to the given string and assigns it to the IconUrl field.
-func (o *PortalAgent) SetIconUrl(v string) {
-	o.IconUrl = &v
-}
-
 // GetTags returns the Tags field value
 func (o *PortalAgent) GetTags() []string {
 	if o == nil {
@@ -230,6 +200,30 @@ func (o *PortalAgent) SetAvailable(v bool) {
 	o.Available = v
 }
 
+// GetVersions returns the Versions field value
+func (o *PortalAgent) GetVersions() []PortalAgentVersion {
+	if o == nil {
+		var ret []PortalAgentVersion
+		return ret
+	}
+
+	return o.Versions
+}
+
+// GetVersionsOk returns a tuple with the Versions field value
+// and a boolean to check if the value has been set.
+func (o *PortalAgent) GetVersionsOk() ([]PortalAgentVersion, bool) {
+	if o == nil {
+		return nil, false
+	}
+	return o.Versions, true
+}
+
+// SetVersions sets field value
+func (o *PortalAgent) SetVersions(v []PortalAgentVersion) {
+	o.Versions = v
+}
+
 func (o PortalAgent) MarshalJSON() ([]byte, error) {
 	toSerialize, err := o.ToMap()
 	if err != nil {
@@ -243,12 +237,10 @@ func (o PortalAgent) ToMap() (map[string]interface{}, error) {
 	toSerialize["id"] = o.Id
 	toSerialize["displayName"] = o.DisplayName
 	toSerialize["description"] = o.Description
-	if !IsNil(o.IconUrl) {
-		toSerialize["iconUrl"] = o.IconUrl
-	}
 	toSerialize["tags"] = o.Tags
 	toSerialize["updatedAt"] = o.UpdatedAt
 	toSerialize["available"] = o.Available
+	toSerialize["versions"] = o.Versions
 	return toSerialize, nil
 }
 

@@ -10379,15 +10379,176 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing:
+    parameters:
+      - name: orgName
+        in: path
+        required: true
+        description: Organization name/handle
+        schema:
+          type: string
+      - name: projName
+        in: path
+        required: true
+        description: Project name
+        schema:
+          type: string
+      - name: agentName
+        in: path
+        required: true
+        description: Agent name
+        schema:
+          type: string
+    get:
+      tags:
+        - Agent Publications
+      summary: Get the agent's Agent Portal listing and its versions
+      description: >-
+        Returns the details portal users see for the agent, shared by every version, and each
+        production environment it is published from (a version), oldest first. A listing with no
+        versions is hidden from the portal catalog but still returned here.
+      operationId: getAgentPortalListing
+      responses:
+        "200":
+          description: The listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentPortalListing"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Missing the agent update or production environment permission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The agent has no listing, or the agent does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      tags:
+        - Agent Publications
+      summary: Create or update the agent's Agent Portal listing
+      description: >-
+        Saves the details portal users see for the agent. Saving does not publish anything: the
+        listing appears in the portal catalog once at least one production environment is
+        published as a version.
+      operationId: saveAgentPortalListing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveAgentPortalListingRequest"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentPortalListing"
+        "400":
+          description: Invalid listing details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Missing the agent update or production environment permission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Agent not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: The audit trail is unavailable; nothing was changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+        - Agent Publications
+      summary: Remove the agent from the Agent Portal
+      description: >-
+        Unpublishes every version and deletes the listing. Portal users can no longer get chat keys
+        for the agent; keys already issued expire within 10 minutes. In each environment, the
+        portal origin is removed from the agent's CORS only if publishing added it.
+      operationId: removeAgentPortalListing
+      responses:
+        "204":
+          description: Removed
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Missing the agent update or production environment permission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: The agent has no listing, or the agent does not exist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: The audit trail is unavailable; nothing was changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /orgs/{orgName}/projects/{projName}/agents/{agentName}/environments/{envID}/publication:
     parameters: *agentCardPathParams
     get:
       tags:
         - Agent Publications
-      summary: Get whether the agent is published to the Agent Portal from this environment
+      summary: Get whether this environment is published to the Agent Portal as a version
       description: >-
-        Returns the publication, if any, and the eligibility checks the agent must pass to be
-        published from this environment. Unpublished agents return 200 with published false.
+        Returns the version, if any, and the eligibility checks the agent must pass to be
+        published from this environment. An unpublished environment returns 200 with published false.
       operationId: getAgentPublication
       responses:
         "200":
@@ -10423,30 +10584,25 @@ paths:
     put:
       tags:
         - Agent Publications
-      summary: Publish the agent to the Agent Portal, or update how it is listed
+      summary: Publish this environment to the Agent Portal as a version
       description: >-
-        Lists the agent in the organization's Agent Portal catalog. Only production environments
-        qualify, and the agent must pass every eligibility check. Publishing adds the portal's origin
-        to the agent's CORS allowed origins in this environment if it is missing. An agent has at
-        most one publication; publishing from a second production environment is a conflict.
-      operationId: publishAgent
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PublishAgentRequest"
+        Adds this production environment as a version of the agent's listing, which must already
+        exist. The agent must pass every eligibility check here. Publishing adds the portal's origin
+        to the agent's CORS allowed origins in this environment if it is missing. Publishing an
+        environment that is already a version changes nothing and returns it.
+      operationId: publishAgentVersion
       responses:
         "200":
-          description: Published or updated
+          description: Published, or already published
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentPublication"
         "400":
           description: >-
-            Invalid listing details, or the agent is not eligible (non-production environment, not a
-            chat-api agent, not deployed, API-key security off, or CORS disabled); the message names the failed check
+            The agent is not eligible here (non-production environment, not a chat-api agent, not
+            deployed, API-key security off, or CORS disabled; the message names the failed check), or
+            the Agent Portal is not configured on this platform
           content:
             application/json:
               schema:
@@ -10470,7 +10626,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: The agent is already published from another environment
+          description: The agent has no Agent Portal listing yet; create it first
           content:
             application/json:
               schema:
@@ -10490,11 +10646,12 @@ paths:
     delete:
       tags:
         - Agent Publications
-      summary: Remove the agent from the Agent Portal
+      summary: Unpublish this environment's version from the Agent Portal
       description: >-
-        Removes the agent from the portal catalog; portal users can no longer get chat keys for it.
-        The portal origin is removed from the agent's CORS only if publishing added it.
-      operationId: unpublishAgent
+        Removes this environment's version; portal users can no longer get chat keys for it. The
+        portal origin is removed from the agent's CORS in this environment only if publishing added
+        it. Removing the last version hides the listing from the portal catalog but keeps it.
+      operationId: unpublishAgentVersion
       responses:
         "204":
           description: Unpublished
@@ -10541,7 +10698,9 @@ paths:
       tags:
         - Agent Portal
       summary: List agents published to the Agent Portal
-      description: Every agent published in the organization, newest update first.
+      description: >-
+        One entry per agent with at least one published version, newest update first, each with
+        its versions.
       operationId: listPortalAgents
       parameters:
         - name: search
@@ -10607,25 +10766,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /orgs/{orgName}/portal/agents/{publicationId}:
-    parameters: &portalAgentPathParams
+  /orgs/{orgName}/portal/agents/{listingId}:
+    parameters:
       - name: orgName
         in: path
         required: true
         description: Organization name/handle
         schema:
           type: string
-      - name: publicationId
+      - name: listingId
         in: path
         required: true
-        description: Publication ID
+        description: Listing ID
         schema:
           type: string
           format: uuid
     get:
       tags:
         - Agent Portal
-      summary: Get a published agent
+      summary: Get a published agent and its versions
       operationId: getPortalAgent
       responses:
         "200":
@@ -10647,7 +10806,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: No such published agent in the organization
+          description: No such listing in the organization, or it has no published versions
           content:
             application/json:
               schema:
@@ -10659,17 +10818,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
-  /orgs/{orgName}/portal/agents/{publicationId}/chat-key:
-    parameters: *portalAgentPathParams
+  /orgs/{orgName}/portal/agents/{listingId}/versions/{publicationId}/chat-key:
+    parameters:
+      - name: orgName
+        in: path
+        required: true
+        description: Organization name/handle
+        schema:
+          type: string
+      - name: listingId
+        in: path
+        required: true
+        description: Listing ID
+        schema:
+          type: string
+          format: uuid
+      - name: publicationId
+        in: path
+        required: true
+        description: Version (publication) ID
+        schema:
+          type: string
+          format: uuid
     post:
       tags:
         - Agent Portal
-      summary: Issue or rotate the caller's short-lived chat key for a published agent
+      summary: Issue or rotate the caller's short-lived chat key for one version of a published agent
       description: >-
-        Mints a 10-minute API key for the calling user and this agent, rotating the user's previous
-        one, and returns it with the agent's chat URL. The portal calls
-        the agent's gateway directly with it; chat traffic never passes through this service.
-        Chat keys are hidden from the agent's API key listings.
+        Mints a 10-minute API key for the calling user and this version, rotating the user's
+        previous one for it, and returns it with the chat URL of the build currently deployed in the
+        version's environment. The portal calls the agent's gateway directly with it; chat traffic
+        never passes through this service. Chat keys are hidden from the agent's API key listings.
       operationId: issuePortalChatKey
       responses:
         "200":
@@ -10691,15 +10870,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: No such published agent in the organization
+          description: >-
+            No such listing in the organization, it has no published versions, or the version is
+            not one of its versions
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: >-
-            The agent is published but unavailable: it is suspended or undeployed, or its CORS no
-            longer allows the portal's origin. No key was issued; the agent's owner must fix it.
+            The version is published but unavailable: its deployment is suspended, undeployed or
+            rolling out, its CORS no longer allows the portal's origin, or API-key security is off.
+            No key was issued; the agent's owner must fix it.
           content:
             application/json:
               schema:
@@ -10711,7 +10893,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "503":
-          description: No gateway serves the agent's environment, or the audit trail is unavailable
+          description: No gateway serves the version's environment, or the audit trail is unavailable
           content:
             application/json:
               schema:
@@ -15949,9 +16131,9 @@ components:
           description: >-
             Header value: at most 8192 bytes, with no quote, "%", control character (including line breaks and tabs) or "{{". Omit it to keep
             the stored secret.
-    PublishAgentRequest:
+    SaveAgentPortalListingRequest:
       type: object
-      description: How the agent appears in the Agent Portal catalog.
+      description: How the agent appears in the Agent Portal catalog, shared by every version.
       required:
         - displayName
       properties:
@@ -15964,11 +16146,6 @@ components:
           type: string
           maxLength: 1000
           description: Plain-text summary of what the agent helps with, shown on its card and page.
-        iconUrl:
-          type: string
-          format: uri
-          maxLength: 2048
-          description: Optional https URL of a square icon. Portal cards fall back to the display name's initials.
         tags:
           type: array
           maxItems: 10
@@ -15979,17 +16156,84 @@ components:
             minLength: 1
             maxLength: 32
             pattern: "^[A-Za-z0-9][A-Za-z0-9 _-]*$"
-    AgentPublication:
+    AgentPortalListing:
       type: object
-      description: An agent published to the Agent Portal from one production environment.
+      description: >-
+        An agent's Agent Portal listing: the details portal users see, shared by every version, and
+        the production environments it is published from.
       required:
         - id
-        - projectName
-        - agentName
-        - environmentName
         - displayName
         - description
         - tags
+        - createdAt
+        - updatedAt
+        - versions
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Listing ID; the portal addresses agents by it.
+        displayName:
+          type: string
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last change to the details or to the versions; the portal catalog sorts by it.
+        versions:
+          type: array
+          description: Published environments, oldest first. Empty while nothing is published.
+          items:
+            $ref: "#/components/schemas/AgentPortalListingVersion"
+    AgentPortalListingVersion:
+      type: object
+      description: One published production environment of a listing, as its owner sees it.
+      required:
+        - id
+        - environmentId
+        - environmentName
+        - available
+        - publishedBy
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Version (publication) ID.
+        environmentId:
+          type: string
+          format: uuid
+        environmentName:
+          type: string
+          description: The environment's name, as used in the publication route's envID.
+        available:
+          type: boolean
+          description: Whether portal users can chat with this version now.
+        unavailableReason:
+          $ref: "#/components/schemas/PortalVersionUnavailableReason"
+        publishedBy:
+          type: string
+          description: User ID of whoever published the version.
+        createdAt:
+          type: string
+          format: date-time
+    AgentPublication:
+      type: object
+      description: One production environment of an agent published to the Agent Portal (a version).
+      required:
+        - id
+        - listingId
+        - environmentId
+        - environmentName
         - publishedBy
         - createdAt
         - updatedAt
@@ -15997,27 +16241,20 @@ components:
         id:
           type: string
           format: uuid
-          description: Publication ID; the portal addresses agents by it.
-        projectName:
+          description: Version (publication) ID.
+        listingId:
           type: string
-        agentName:
+          format: uuid
+          description: The agent's listing, which holds the details portal users see.
+        environmentId:
           type: string
+          format: uuid
         environmentName:
           type: string
-          description: The production environment the agent is published from.
-        displayName:
-          type: string
-        description:
-          type: string
-        iconUrl:
-          type: string
-        tags:
-          type: array
-          items:
-            type: string
+          description: The production environment this version is published from.
         publishedBy:
           type: string
-          description: User ID of whoever last published or updated the publication.
+          description: User ID of whoever published the version.
         createdAt:
           type: string
           format: date-time
@@ -16058,7 +16295,7 @@ components:
             $ref: "#/components/schemas/AgentPublicationEligibilityCheck"
     AgentPublicationStatusResponse:
       type: object
-      description: Whether the agent is published from this environment, and whether it could be.
+      description: Whether this environment is published as a version, and whether it could be.
       required:
         - published
         - eligibility
@@ -16071,7 +16308,9 @@ components:
           $ref: "#/components/schemas/AgentPublicationEligibility"
     PortalAgent:
       type: object
-      description: A published agent as portal users see it.
+      description: >-
+        A published agent as portal users see it. Never includes project, agent or environment
+        names or IDs.
       required:
         - id
         - displayName
@@ -16079,16 +16318,15 @@ components:
         - tags
         - updatedAt
         - available
+        - versions
       properties:
         id:
           type: string
           format: uuid
-          description: Publication ID.
+          description: Listing ID.
         displayName:
           type: string
         description:
-          type: string
-        iconUrl:
           type: string
         tags:
           type: array
@@ -16100,9 +16338,51 @@ components:
         available:
           type: boolean
           description: >-
-            False when the agent is suspended or undeployed, its CORS no longer allows the
-            portal's origin, or API-key security is off. The agent stays listed so portal users
-            can see it, but a chat key request returns 409 until its owner fixes it.
+            True when at least one version is available. An agent whose versions are all
+            unavailable stays listed so portal users can see it.
+        versions:
+          type: array
+          description: >-
+            Published versions, oldest first; never empty. The portal preselects the oldest
+            available one.
+          items:
+            $ref: "#/components/schemas/PortalAgentVersion"
+    PortalAgentVersion:
+      type: object
+      description: One published version of an agent, as portal users see it.
+      required:
+        - id
+        - label
+        - available
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Version (publication) ID, used to request a chat key.
+        label:
+          type: string
+          description: >-
+            The environment's display name, read when the catalog is read, so a renamed
+            environment shows its new name.
+        available:
+          type: boolean
+          description: >-
+            False when the version's deployment is suspended, undeployed or rolling out, its CORS
+            no longer allows the portal's origin, or API-key security is off. A chat key request
+            returns 409 until its owner fixes it.
+        unavailableReason:
+          $ref: "#/components/schemas/PortalVersionUnavailableReason"
+        createdAt:
+          type: string
+          format: date-time
+    PortalVersionUnavailableReason:
+      type: string
+      enum: [NOT_DEPLOYED, PORTAL_ACCESS_OFF]
+      description: >-
+        Set only when a version is unavailable. NOT_DEPLOYED: the deployment is suspended,
+        undeployed or still rolling out. PORTAL_ACCESS_OFF: CORS no longer allows the portal's
+        origin, or API-key security is off.
     PortalAgentListResponse:
       type: object
       required:
@@ -16118,7 +16398,7 @@ components:
             $ref: "#/components/schemas/PortalAgent"
         tags:
           type: array
-          description: Every tag used by a published agent in the organization, for the tag filter.
+          description: Every tag used by a listed agent in the organization, for the tag filter.
           items:
             type: string
         total:
@@ -16142,7 +16422,7 @@ components:
       properties:
         apiKey:
           type: string
-          description: Short-lived API key for this user and agent, sent as the X-API-Key header.
+          description: Short-lived API key for this user and version, sent as the X-API-Key header.
         expiresAt:
           type: string
           format: date-time
@@ -16150,11 +16430,11 @@ components:
         gatewayConnected:
           type: boolean
           description: >-
-            Whether every gateway serving the agent's environment had a live connection to the control
+            Whether every gateway serving the version's environment had a live connection to the control
             plane when the key was issued. When false, the key works only once the gateway reconnects.
         chatUrl:
           type: string
-          description: The agent's chat endpoint on the production gateway.
+          description: The chat endpoint of the build currently deployed in the version's environment.
     AgentCardCORSConfig:
       type: object
       description: >-
