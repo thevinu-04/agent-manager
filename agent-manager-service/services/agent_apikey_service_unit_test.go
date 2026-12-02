@@ -260,12 +260,13 @@ func TestAgentAPIKeyService_IssueTestAPIKey_PerUser(t *testing.T) {
 }
 
 func TestAgentAPIKeyService_IssuePortalChatKey(t *testing.T) {
-	const org, proj, agent, env, pubID = "default", "default", "customeragent", "dev", "6f1c2c64-6a51-4f0e-9f53-2f2b5c0f6a11"
+	const org, proj, agent, env = "default", "default", "customeragent", "dev"
+	const listingID, pubID = "0b8d1f0e-3c2a-4c55-9a3e-7d1b2c3d4e5f", "6f1c2c64-6a51-4f0e-9f53-2f2b5c0f6a11"
 
 	t.Run("issues a per-user test key under its own name", func(t *testing.T) {
 		fx := newAPIKeyServiceFixture(t, nil)
 
-		resp, err := fx.svc.IssuePortalChatKey(auditableCtx(t), org, proj, agent, env, "user-a-sub", pubID)
+		resp, err := fx.svc.IssuePortalChatKey(auditableCtx(t), org, proj, agent, env, "user-a-sub", listingID, pubID)
 
 		require.NoError(t, err)
 		assert.NotEmpty(t, resp.APIKey)
@@ -281,7 +282,7 @@ func TestAgentAPIKeyService_IssuePortalChatKey(t *testing.T) {
 
 		_, err := fx.svc.IssueTestAPIKey(auditableCtx(t), org, proj, agent, env, "user-a-sub")
 		require.NoError(t, err)
-		_, err = fx.svc.IssuePortalChatKey(auditableCtx(t), org, proj, agent, env, "user-a-sub", pubID)
+		_, err = fx.svc.IssuePortalChatKey(auditableCtx(t), org, proj, agent, env, "user-a-sub", listingID, pubID)
 		require.NoError(t, err)
 
 		require.Len(t, *fx.upsertedKeys, 2)

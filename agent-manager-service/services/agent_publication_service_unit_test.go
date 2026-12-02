@@ -19,11 +19,13 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/wso2/agent-manager/agent-manager-service/audit"
 	"github.com/wso2/agent-manager/agent-manager-service/clients/clientmocks"
@@ -42,12 +44,16 @@ const (
 	pubProject      = "people"
 	pubAgent        = "hr-helper"
 	pubEnv          = "production"
+	pubEnvLabel     = "Production"
 	pubPortalOrigin = "https://portal.example.com"
 	pubOwnerOrigin  = "http://localhost:3000"
 	pubPublisherSub = "user-1"
 )
 
-var pubEnvUUID = uuid.MustParse("6f1c2c64-6a51-4f0e-9f53-2f2b5c0f6a11")
+var (
+	pubEnvUUID   = uuid.MustParse("6f1c2c64-6a51-4f0e-9f53-2f2b5c0f6a11")
+	pubListingID = uuid.MustParse("0b8d1f0e-3c2a-4c55-9a3e-7d1b2c3d4e5f")
+)
 
 // deploySettingsRecorder stands in for the agent service's deploy-settings save. Like the real
 // one, a CORS change is persisted, so a later read of the agent's config sees it. A nil
@@ -57,6 +63,7 @@ type deploySettingsRecorder struct {
 	config                        **models.AgentConfig
 	UpdateAgentDeploySettingsFunc func(req *spec.UpdateAgentDeploySettingsRequest) error
 	origins                       [][]string
+	environments                  []string
 }
 
 func (d *deploySettingsRecorder) UpdateAgentDeploySettings(
@@ -66,6 +73,7 @@ func (d *deploySettingsRecorder) UpdateAgentDeploySettings(
 		d.t.Fatalf("the agent's CORS must not change on this path, but it was set to %v", req.CorsConfig.AllowOrigin)
 	}
 	d.origins = append(d.origins, req.CorsConfig.AllowOrigin)
+	d.environments = append(d.environments, req.EnvironmentName)
 	if err := d.UpdateAgentDeploySettingsFunc(req); err != nil {
 		return err
 	}
@@ -73,19 +81,23 @@ func (d *deploySettingsRecorder) UpdateAgentDeploySettings(
 	return nil
 }
 
-// publicationFixture is an eligible chat-api agent deployed in a production environment, not yet
-// published. Tests change the fields before calling svc().
+// publicationFixture is an eligible chat-api agent deployed in a production environment, with a
+// listing but no versions yet. Tests change the fields before calling svc().
 type publicationFixture struct {
 	t        *testing.T
 	agent    *models.AgentResponse
 	env      *models.EnvironmentResponse
+	listing  *models.AgentPortalListing
 	config   *models.AgentConfig
 	deployed bool
 	oc       *clientmocks.OpenChoreoClientMock
 	configs  *repomocks.AgentConfigRepositoryMock
+	listings *repomocks.AgentPortalListingRepositoryMock
 	repo     *repomocks.AgentPublicationRepositoryMock
 	deploy   *deploySettingsRecorder
-	upserted []*models.AgentPublication
+	added    []*models.AgentPublication
+	saved    []*models.AgentPortalListing
+	txs      int
 }
 
 func newPublicationFixture(t *testing.T) *publicationFixture {
@@ -98,7 +110,11 @@ func newPublicationFixture(t *testing.T) *publicationFixture {
 			Provisioning: models.Provisioning{Type: string(utils.InternalAgent)},
 			Type:         models.AgentType{Type: string(utils.AgentTypeAPI), SubType: string(utils.AgentSubTypeChatAPI)},
 		},
-		env:      &models.EnvironmentResponse{UUID: pubEnvUUID.String(), Name: pubEnv, IsProduction: true},
+		env: &models.EnvironmentResponse{UUID: pubEnvUUID.String(), Name: pubEnv, DisplayName: pubEnvLabel, IsProduction: true},
+		listing: &models.AgentPortalListing{
+			ID: pubListingID, OUID: pubOUID, ProjectName: pubProject, AgentName: pubAgent,
+			DisplayName: "HR Helper", Tags: []string{"HR"},
+		},
 		config:   &models.AgentConfig{EnableApiKeySecurity: true, CORSEnabled: true, CORSAllowOrigins: []string{pubOwnerOrigin}},
 		deployed: true,
 	}
@@ -108,6 +124,9 @@ func newPublicationFixture(t *testing.T) *publicationFixture {
 		},
 		GetEnvironmentFunc: func(_ context.Context, _, _ string) (*models.EnvironmentResponse, error) {
 			return f.env, nil
+		},
+		ListEnvironmentsFunc: func(_ context.Context, _ string) ([]*models.EnvironmentResponse, error) {
+			return []*models.EnvironmentResponse{f.env}, nil
 		},
 		GetReleaseBindingRolloutFunc: func(_ context.Context, _, _, _ string) (client.ReleaseBindingRollout, error) {
 			return client.ReleaseBindingRollout{Deployed: f.deployed}, nil
@@ -121,23 +140,53 @@ func newPublicationFixture(t *testing.T) *publicationFixture {
 			return f.config, nil
 		},
 	}
-	f.repo = &repomocks.AgentPublicationRepositoryMock{
-		GetByAgentFunc: func(_ context.Context, _, _, _ string) (*models.AgentPublication, error) {
-			return nil, repositories.ErrAgentPublicationNotFound
+	f.listings = &repomocks.AgentPortalListingRepositoryMock{
+		GetByAgentFunc: func(_ context.Context, ouID, _, _ string) (*models.AgentPortalListing, error) {
+			assert.Equal(t, pubOUID, ouID)
+			if f.listing == nil {
+				return nil, repositories.ErrAgentPortalListingNotFound
+			}
+			return f.listing, nil
 		},
-		UpsertFunc: func(_ context.Context, p *models.AgentPublication) (*models.AgentPublication, error) {
-			f.upserted = append(f.upserted, p)
-			saved := *p
-			saved.ID = uuid.New()
-			return &saved, nil
+		SaveFunc: func(_ context.Context, l *models.AgentPortalListing) (*models.AgentPortalListing, error) {
+			f.saved = append(f.saved, l)
+			out := *l
+			out.ID = pubListingID
+			return &out, nil
 		},
 	}
+	f.listings.WithTxFunc = func(*gorm.DB) repositories.AgentPortalListingRepository { return f.listings }
+	f.repo = &repomocks.AgentPublicationRepositoryMock{
+		GetFunc: func(_ context.Context, _, _, _ string, _ uuid.UUID) (*models.AgentPublication, error) {
+			return nil, repositories.ErrAgentPublicationNotFound
+		},
+		AddFunc: func(_ context.Context, ouID, _, _ string, v *models.AgentPublication) (*models.AgentPublication, bool, error) {
+			assert.Equal(t, pubOUID, ouID)
+			f.added = append(f.added, v)
+			out := *v
+			out.ID = uuid.New()
+			out.ListingID = pubListingID
+			return &out, true, nil
+		},
+		ListForListingsFunc: func(_ context.Context, _ string, _ []uuid.UUID) ([]models.AgentPublication, error) {
+			return []models.AgentPublication{}, nil
+		},
+	}
+	f.repo.WithTxFunc = func(*gorm.DB) repositories.AgentPublicationRepository { return f.repo }
 	f.deploy = &deploySettingsRecorder{t: t, config: &f.config}
 	return f
 }
 
 func (f *publicationFixture) svc() AgentPublicationService {
-	return NewAgentPublicationService(f.repo, f.configs, f.oc, f.deploy, pubPortalOrigin, discardLogger())
+	return f.svcWithOrigin(pubPortalOrigin)
+}
+
+func (f *publicationFixture) svcWithOrigin(origin string) AgentPublicationService {
+	tx := func(_ context.Context, fn func(tx *gorm.DB) error) error {
+		f.txs++
+		return fn(nil)
+	}
+	return NewAgentPublicationService(f.listings, f.repo, f.configs, f.oc, f.deploy, tx, origin, discardLogger())
 }
 
 // allowCORSChanges lets the path change the agent's CORS, as the real deploy-settings save would.
@@ -148,15 +197,39 @@ func (f *publicationFixture) allowCORSChanges() {
 // publisherCtx is an owner allowed to publish: both environment tiers, as the production check needs.
 func publisherCtx(t *testing.T) context.Context {
 	t.Helper()
-	return jwtassertion.ContextWithTokenClaimsAndScope(auditableCtx(t), &jwtassertion.TokenClaims{
+	return publisherCtxOn(auditableCtx(t))
+}
+
+func publisherCtxOn(ctx context.Context) context.Context {
+	return jwtassertion.ContextWithTokenClaimsAndScope(ctx, &jwtassertion.TokenClaims{
 		Sub:   pubPublisherSub,
 		OuId:  pubOUID,
 		Scope: audit.ScopesOf([]rbac.Permission{rbac.AgentEnvNonProduction, rbac.AgentEnvProduction}),
 	})
 }
 
-func validListing() models.AgentPublicationRequest {
-	return models.AgentPublicationRequest{DisplayName: "HR Helper", Description: "Leave and benefits", Tags: []string{"HR"}}
+// A caller allowed to publish, on a context with no audit recorder.
+func unrecordedPublisherCtx() context.Context {
+	return publisherCtxOn(context.Background())
+}
+
+// recordedPublisherCtx is publisherCtx with a recorder the test can read.
+func recordedPublisherCtx() (context.Context, *captureRecorder) {
+	recorder := newCaptureRecorder()
+	return publisherCtxOn(audit.WithRecorder(context.Background(), recorder)), recorder
+}
+
+// completion is the last event the recorder saw: the outcome a completed attempt records.
+func completion(t *testing.T, r *captureRecorder, action audit.Action) audit.Event {
+	t.Helper()
+	require.NotEmpty(t, r.events, "nothing was recorded")
+	last := r.events[len(r.events)-1]
+	require.Equal(t, action, last.Action)
+	return last
+}
+
+func validListing() models.AgentPortalListingRequest {
+	return models.AgentPortalListingRequest{DisplayName: "HR Helper", Description: "Leave and benefits", Tags: []string{"HR"}}
 }
 
 func checkByID(t *testing.T, checks []models.AgentPublicationCheck, id string) models.AgentPublicationCheck {
@@ -172,17 +245,18 @@ func checkByID(t *testing.T, checks []models.AgentPublicationCheck, id string) m
 
 // ---- GetPublication ----
 
-func TestAgentPublicationGetReportsEveryCheckAndThisEnvironmentsPublication(t *testing.T) {
+func TestAgentPublicationGetReportsEveryCheckAndThisEnvironmentsVersion(t *testing.T) {
 	f := newPublicationFixture(t)
-	published := &models.AgentPublication{ID: uuid.New(), EnvironmentUUID: pubEnvUUID, DisplayName: "HR Helper"}
-	f.repo.GetByAgentFunc = func(_ context.Context, _, _, _ string) (*models.AgentPublication, error) {
-		return published, nil
+	version := &models.AgentPublication{ID: uuid.New(), ListingID: pubListingID, EnvironmentUUID: pubEnvUUID}
+	f.repo.GetFunc = func(_ context.Context, _, _, _ string, envUUID uuid.UUID) (*models.AgentPublication, error) {
+		assert.Equal(t, pubEnvUUID, envUUID, "only this environment's version is read")
+		return version, nil
 	}
 
 	// A plain context: reading needs no environment-tier permission.
 	status, err := f.svc().GetPublication(context.Background(), pubOUID, pubProject, pubAgent, pubEnv)
 	require.NoError(t, err)
-	assert.Same(t, published, status.Publication)
+	assert.Same(t, version, status.Publication)
 	assert.True(t, status.Eligible())
 	ids := make([]string, 0, len(status.Checks))
 	for _, c := range status.Checks {
@@ -195,11 +269,8 @@ func TestAgentPublicationGetReportsEveryCheckAndThisEnvironmentsPublication(t *t
 	}, ids)
 }
 
-func TestAgentPublicationGetIgnoresAPublicationFromAnotherEnvironment(t *testing.T) {
+func TestAgentPublicationGetReportsAnUnpublishedEnvironment(t *testing.T) {
 	f := newPublicationFixture(t)
-	f.repo.GetByAgentFunc = func(_ context.Context, _, _, _ string) (*models.AgentPublication, error) {
-		return &models.AgentPublication{EnvironmentUUID: uuid.New(), EnvironmentName: "production-eu"}, nil
-	}
 
 	status, err := f.svc().GetPublication(context.Background(), pubOUID, pubProject, pubAgent, pubEnv)
 	require.NoError(t, err)
@@ -282,9 +353,9 @@ func TestAgentPublicationGetDoesNotMaskLookupErrors(t *testing.T) {
 		_, err := f.svc().GetPublication(context.Background(), pubOUID, pubProject, pubAgent, pubEnv)
 		assert.ErrorIs(t, err, boom, "a failed lookup is an error, not a failed check")
 	})
-	t.Run("publication", func(t *testing.T) {
+	t.Run("version", func(t *testing.T) {
 		f := newPublicationFixture(t)
-		f.repo.GetByAgentFunc = func(_ context.Context, _, _, _ string) (*models.AgentPublication, error) {
+		f.repo.GetFunc = func(_ context.Context, _, _, _ string, _ uuid.UUID) (*models.AgentPublication, error) {
 			return nil, boom
 		}
 		_, err := f.svc().GetPublication(context.Background(), pubOUID, pubProject, pubAgent, pubEnv)
@@ -301,76 +372,89 @@ func TestAgentPublicationGetDoesNotMaskLookupErrors(t *testing.T) {
 	})
 }
 
-// ---- Publish ----
+// ---- GetListing ----
 
-func TestPublishAddsThePortalOriginWhenItIsMissing(t *testing.T) {
+func TestGetListingReportsEachVersionsAvailabilityAndLabel(t *testing.T) {
 	f := newPublicationFixture(t)
-	f.allowCORSChanges()
-	req := models.AgentPublicationRequest{DisplayName: "  HR Helper  ", Tags: []string{" HR ", "Benefits"}}
+	f.config.CORSAllowOrigins = []string{pubPortalOrigin}
+	euUUID := uuid.New()
+	older := models.AgentPublication{ID: uuid.New(), ListingID: pubListingID, EnvironmentUUID: pubEnvUUID, EnvironmentName: pubEnv}
+	newer := models.AgentPublication{ID: uuid.New(), ListingID: pubListingID, EnvironmentUUID: euUUID, EnvironmentName: "production-eu"}
+	f.repo.ListForListingsFunc = func(_ context.Context, ouID string, ids []uuid.UUID) ([]models.AgentPublication, error) {
+		assert.Equal(t, pubOUID, ouID)
+		assert.Equal(t, []uuid.UUID{pubListingID}, ids)
+		return []models.AgentPublication{older, newer}, nil
+	}
+	f.oc.GetReleaseBindingRolloutFunc = func(_ context.Context, _, _, envName string) (client.ReleaseBindingRollout, error) {
+		return client.ReleaseBindingRollout{Deployed: envName == pubEnv}, nil
+	}
 
-	pub, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, req)
+	agent, err := f.svc().GetListing(context.Background(), pubOUID, pubProject, pubAgent)
 	require.NoError(t, err)
-	assert.NotEqual(t, uuid.Nil, pub.ID)
-	assert.Equal(t, [][]string{{pubOwnerOrigin, pubPortalOrigin}}, f.deploy.origins, "the owner's origins are kept")
+	assert.Equal(t, pubListingID, agent.Listing.ID)
+	require.Len(t, agent.Versions, 2)
+	assert.Equal(t, older.ID, agent.Versions[0].Publication.ID, "oldest first, as the repository returns them")
+	assert.True(t, agent.Versions[0].Available)
+	assert.Empty(t, agent.Versions[0].UnavailableReason)
+	assert.Equal(t, pubEnvLabel, agent.Versions[0].Label, "the environment's display name")
+	assert.False(t, agent.Versions[1].Available)
+	assert.Equal(t, models.PortalVersionNotDeployed, agent.Versions[1].UnavailableReason)
+	assert.Equal(t, "production-eu", agent.Versions[1].Label, "an environment it cannot find keeps its recorded name")
+	assert.True(t, agent.Available, "one available version makes the agent available")
+}
 
-	require.Len(t, f.upserted, 1)
-	saved := f.upserted[0]
-	assert.True(t, saved.CORSOriginAdded)
-	assert.Equal(t, pubPublisherSub, saved.PublishedBy)
-	assert.Equal(t, pubEnvUUID, saved.EnvironmentUUID)
+func TestGetListingReportsAnAgentWithoutAListing(t *testing.T) {
+	f := newPublicationFixture(t)
+	f.listing = nil
+
+	_, err := f.svc().GetListing(context.Background(), pubOUID, pubProject, pubAgent)
+	assert.ErrorIs(t, err, utils.ErrAgentPortalListingNotFound)
+}
+
+func TestGetListingShowsAListingWithNoVersions(t *testing.T) {
+	f := newPublicationFixture(t)
+
+	agent, err := f.svc().GetListing(context.Background(), pubOUID, pubProject, pubAgent)
+	require.NoError(t, err)
+	assert.Empty(t, agent.Versions)
+	assert.NotNil(t, agent.Versions, "an empty list, not null")
+	assert.False(t, agent.Available)
+}
+
+// ---- SaveListing ----
+
+func TestSaveListingTrimsAndRecordsWhoSavedIt(t *testing.T) {
+	f := newPublicationFixture(t)
+	ctx, recorder := recordedPublisherCtx()
+	req := models.AgentPortalListingRequest{DisplayName: "  HR Helper  ", Description: " Leave ", Tags: []string{" HR ", "Benefits"}}
+
+	listing, err := f.svc().SaveListing(ctx, pubOUID, pubProject, pubAgent, req)
+	require.NoError(t, err)
+	assert.Equal(t, pubListingID, listing.ID)
+	require.Len(t, f.saved, 1)
+	saved := f.saved[0]
 	assert.Equal(t, pubOUID, saved.OUID)
-	assert.Equal(t, "HR Helper", saved.DisplayName, "the listing is trimmed")
+	assert.Equal(t, pubProject, saved.ProjectName)
+	assert.Equal(t, pubAgent, saved.AgentName)
+	assert.Equal(t, "HR Helper", saved.DisplayName)
+	assert.Equal(t, "Leave", saved.Description)
 	assert.Equal(t, []string{"HR", "Benefits"}, saved.Tags)
+	assert.Equal(t, pubPublisherSub, saved.PublishedBy)
+
+	done := completion(t, recorder, audit.ActionAgentSavePortalListing)
+	assert.Equal(t, audit.OutcomeSuccess, done.Outcome)
+	assert.Equal(t, pubListingID.String(), done.Details["listingId"])
 }
 
-func TestPublishLeavesCORSAloneWhenThePortalIsAlreadyAllowed(t *testing.T) {
-	for name, origins := range map[string][]string{
-		"exact origin":          {pubOwnerOrigin, pubPortalOrigin},
-		"origin with a slash":   {pubPortalOrigin + "/"},
-		"wildcard":              {"*"},
-		"republish, same state": {pubPortalOrigin},
-	} {
-		t.Run(name, func(t *testing.T) {
-			f := newPublicationFixture(t)
-			f.config.CORSAllowOrigins = origins // UpdateAgentDeploySettingsFunc stays nil: no restart
-
-			_, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, validListing())
-			require.NoError(t, err)
-			require.Len(t, f.upserted, 1)
-			assert.False(t, f.upserted[0].CORSOriginAdded, "publishing did not add the origin, so unpublish must not remove it")
-		})
-	}
-}
-
-func TestPublishRefusesWhenThePortalIsNotConfigured(t *testing.T) {
-	// No mocked calls: nothing is looked up or changed.
-	svc := NewAgentPublicationService(&repomocks.AgentPublicationRepositoryMock{}, &repomocks.AgentConfigRepositoryMock{},
-		&clientmocks.OpenChoreoClientMock{}, &deploySettingsRecorder{t: t}, "", discardLogger())
-
-	_, err := svc.Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, validListing())
-	verr := utils.IsValidationError(err)
-	require.NotNil(t, verr, "a 400, not a 500: %v", err)
-	assert.Equal(t, "The Agent Portal is not configured on this platform", verr.Message)
-}
-
-func TestPublishValidatesTheListingBeforeLookingAnythingUp(t *testing.T) {
-	long := func(n int) string {
-		b := make([]byte, n)
-		for i := range b {
-			b[i] = 'a'
-		}
-		return string(b)
-	}
+func TestSaveListingValidatesBeforeLookingAnythingUp(t *testing.T) {
 	tooManyTags := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"}
-	tests := map[string]models.AgentPublicationRequest{
+	tests := map[string]models.AgentPortalListingRequest{
 		"blank display name":  {DisplayName: "   "},
-		"long display name":   {DisplayName: long(101)},
-		"long description":    {DisplayName: "HR", Description: long(1001)},
-		"http icon":           {DisplayName: "HR", IconURL: "http://cdn.example.com/icon.png"},
-		"relative icon":       {DisplayName: "HR", IconURL: "/icon.png"},
+		"long display name":   {DisplayName: strings.Repeat("a", 101)},
+		"long description":    {DisplayName: "HR", Description: strings.Repeat("a", 1001)},
 		"tag with a symbol":   {DisplayName: "HR", Tags: []string{"H&R"}},
 		"tag starting with -": {DisplayName: "HR", Tags: []string{"-HR"}},
-		"long tag":            {DisplayName: "HR", Tags: []string{long(33)}},
+		"long tag":            {DisplayName: "HR", Tags: []string{strings.Repeat("a", 33)}},
 		"duplicate tag":       {DisplayName: "HR", Tags: []string{"HR", " HR"}},
 		"too many tags":       {DisplayName: "HR", Tags: tooManyTags},
 	}
@@ -379,139 +463,335 @@ func TestPublishValidatesTheListingBeforeLookingAnythingUp(t *testing.T) {
 			f := newPublicationFixture(t)
 			f.oc = &clientmocks.OpenChoreoClientMock{} // any lookup panics
 
-			_, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, req)
+			_, err := f.svc().SaveListing(publisherCtx(t), pubOUID, pubProject, pubAgent, req)
 			assert.NotNil(t, utils.IsValidationError(err), "want a validation error, got %v", err)
-			assert.Empty(t, f.upserted)
+			assert.Empty(t, f.saved)
 		})
 	}
 }
 
-func TestPublishRefusesAnIneligibleAgentNamingTheCheck(t *testing.T) {
+func TestSaveListingRefusesAMissingAgent(t *testing.T) {
+	f := newPublicationFixture(t)
+	f.oc.GetComponentFunc = func(_ context.Context, _, _, _ string) (*models.AgentResponse, error) {
+		return nil, utils.ErrNotFound
+	}
+
+	_, err := f.svc().SaveListing(publisherCtx(t), pubOUID, pubProject, pubAgent, validListing())
+	assert.ErrorIs(t, err, utils.ErrAgentNotFound)
+	assert.Empty(t, f.saved)
+}
+
+func TestSaveListingIsRefusedWhenItCannotBeRecorded(t *testing.T) {
+	f := newPublicationFixture(t)
+
+	_, err := f.svc().SaveListing(unrecordedPublisherCtx(), pubOUID, pubProject, pubAgent, validListing())
+	assert.ErrorIs(t, err, audit.ErrRecorderUnavailable)
+	assert.Empty(t, f.saved)
+}
+
+func TestSaveListingRecordsAFailedSave(t *testing.T) {
+	f := newPublicationFixture(t)
+	boom := errors.New("database down")
+	f.listings.SaveFunc = func(context.Context, *models.AgentPortalListing) (*models.AgentPortalListing, error) {
+		return nil, boom
+	}
+	ctx, recorder := recordedPublisherCtx()
+
+	_, err := f.svc().SaveListing(ctx, pubOUID, pubProject, pubAgent, validListing())
+	assert.ErrorIs(t, err, boom)
+	assert.Equal(t, audit.OutcomeFailure, completion(t, recorder, audit.ActionAgentSavePortalListing).Outcome)
+}
+
+// ---- RemoveListing ----
+
+func TestRemoveListingRemovesEveryVersionAndCleansUpTheOriginsPublishingAdded(t *testing.T) {
+	f := newPublicationFixture(t)
+	f.allowCORSChanges()
+	f.config.CORSAllowOrigins = []string{pubOwnerOrigin, pubPortalOrigin}
+	f.repo.DeleteForAgentFunc = func(_ context.Context, ouID, projectName, agentName string) ([]models.AgentPublication, error) {
+		assert.Equal(t, []string{pubOUID, pubProject, pubAgent}, []string{ouID, projectName, agentName})
+		return []models.AgentPublication{
+			{EnvironmentName: pubEnv, CORSOriginAdded: true},
+			{EnvironmentName: "production-eu", CORSOriginAdded: false}, // the owner's origin: left alone
+		}, nil
+	}
+	f.listings.DeleteFunc = func(_ context.Context, ouID, _, _ string) (*models.AgentPortalListing, error) {
+		assert.Equal(t, pubOUID, ouID)
+		return f.listing, nil
+	}
+	ctx, recorder := recordedPublisherCtx()
+
+	require.NoError(t, f.svc().RemoveListing(ctx, pubOUID, pubProject, pubAgent))
+	assert.Equal(t, 1, f.txs, "the versions and the listing go together")
+	assert.Len(t, f.repo.DeleteForAgentCalls(), 1)
+	assert.Len(t, f.listings.DeleteCalls(), 1)
+	assert.Equal(t, []string{pubEnv}, f.deploy.environments, "only the origin publishing added is removed")
+	assert.Equal(t, [][]string{{pubOwnerOrigin}}, f.deploy.origins)
+
+	done := completion(t, recorder, audit.ActionAgentRemovePortalListing)
+	assert.Equal(t, audit.OutcomeSuccess, done.Outcome)
+	assert.Equal(t, []string{pubEnv, "production-eu"}, done.Details["environments"])
+	assert.Equal(t, 1, done.Details["corsOriginsRemoved"])
+	assert.Equal(t, 0, done.Details["corsOriginsLeft"])
+	assert.Equal(t, pubListingID.String(), done.Details["listingId"])
+}
+
+func TestRemoveListingSucceedsWhenAnOriginCannotBeRemoved(t *testing.T) {
+	f := newPublicationFixture(t)
+	f.config.CORSAllowOrigins = []string{pubPortalOrigin} // the only origin: CORS must not change
+	f.repo.DeleteForAgentFunc = func(context.Context, string, string, string) ([]models.AgentPublication, error) {
+		return []models.AgentPublication{{EnvironmentName: pubEnv, CORSOriginAdded: true}}, nil
+	}
+	f.listings.DeleteFunc = func(context.Context, string, string, string) (*models.AgentPortalListing, error) {
+		return f.listing, nil
+	}
+	ctx, recorder := recordedPublisherCtx()
+
+	require.NoError(t, f.svc().RemoveListing(ctx, pubOUID, pubProject, pubAgent), "the listing is gone, so it succeeded")
+	assert.Equal(t, 1, completion(t, recorder, audit.ActionAgentRemovePortalListing).Details["corsOriginsLeft"])
+}
+
+func TestRemoveListingReportsAnAgentWithoutAListing(t *testing.T) {
+	f := newPublicationFixture(t) // DeleteForAgentFunc stays nil: nothing may be removed
+	f.listing = nil
+
+	err := f.svc().RemoveListing(publisherCtx(t), pubOUID, pubProject, pubAgent)
+	assert.ErrorIs(t, err, utils.ErrAgentPortalListingNotFound)
+	assert.Zero(t, f.txs)
+}
+
+func TestRemoveListingRollsBackAndReportsARepositoryError(t *testing.T) {
+	f := newPublicationFixture(t)
+	boom := errors.New("database down")
+	f.repo.DeleteForAgentFunc = func(context.Context, string, string, string) ([]models.AgentPublication, error) {
+		return nil, boom
+	}
+	ctx, recorder := recordedPublisherCtx()
+
+	err := f.svc().RemoveListing(ctx, pubOUID, pubProject, pubAgent)
+	assert.ErrorIs(t, err, boom)
+	assert.Empty(t, f.listings.DeleteCalls(), "the listing stays when its versions could not be removed")
+	assert.Equal(t, audit.OutcomeFailure, completion(t, recorder, audit.ActionAgentRemovePortalListing).Outcome)
+}
+
+func TestRemoveListingIsRefusedWhenItCannotBeRecorded(t *testing.T) {
+	f := newPublicationFixture(t)
+
+	err := f.svc().RemoveListing(unrecordedPublisherCtx(), pubOUID, pubProject, pubAgent)
+	assert.ErrorIs(t, err, audit.ErrRecorderUnavailable)
+	assert.Zero(t, f.txs)
+}
+
+// ---- PublishVersion ----
+
+func TestPublishVersionAddsThePortalOriginWhenItIsMissing(t *testing.T) {
+	f := newPublicationFixture(t)
+	f.allowCORSChanges()
+	ctx, recorder := recordedPublisherCtx()
+
+	version, err := f.svc().PublishVersion(ctx, pubOUID, pubProject, pubAgent, pubEnv)
+	require.NoError(t, err)
+	assert.NotEqual(t, uuid.Nil, version.ID)
+	assert.Equal(t, pubListingID, version.ListingID)
+	assert.Equal(t, [][]string{{pubOwnerOrigin, pubPortalOrigin}}, f.deploy.origins, "the owner's origins are kept")
+
+	require.Len(t, f.added, 1)
+	added := f.added[0]
+	assert.True(t, added.CORSOriginAdded)
+	assert.Equal(t, pubPublisherSub, added.PublishedBy)
+	assert.Equal(t, pubEnvUUID, added.EnvironmentUUID)
+	assert.Equal(t, pubEnv, added.EnvironmentName)
+
+	done := completion(t, recorder, audit.ActionAgentPublishToPortal)
+	assert.Equal(t, audit.OutcomeSuccess, done.Outcome)
+	assert.Equal(t, pubListingID.String(), done.Details["listingId"])
+	assert.Equal(t, true, done.Details["corsOriginAdded"])
+}
+
+func TestPublishVersionLeavesCORSAloneWhenThePortalIsAlreadyAllowed(t *testing.T) {
+	for name, origins := range map[string][]string{
+		"exact origin":        {pubOwnerOrigin, pubPortalOrigin},
+		"origin with a slash": {pubPortalOrigin + "/"},
+		"wildcard":            {"*"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newPublicationFixture(t)
+			f.config.CORSAllowOrigins = origins // UpdateAgentDeploySettingsFunc stays nil: no restart
+
+			_, err := f.svc().PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+			require.NoError(t, err)
+			require.Len(t, f.added, 1)
+			assert.False(t, f.added[0].CORSOriginAdded, "publishing did not add the origin, so unpublish must not remove it")
+		})
+	}
+}
+
+func TestPublishVersionAgainChangesNothingAndRecordsNothing(t *testing.T) {
+	f := newPublicationFixture(t) // CORS changes stay disallowed; AddFunc is cleared below
+	existing := &models.AgentPublication{ID: uuid.New(), ListingID: pubListingID, EnvironmentUUID: pubEnvUUID}
+	f.repo.GetFunc = func(_ context.Context, _, _, _ string, _ uuid.UUID) (*models.AgentPublication, error) {
+		return existing, nil
+	}
+	f.repo.AddFunc = nil
+	ctx, recorder := recordedPublisherCtx()
+
+	version, err := f.svc().PublishVersion(ctx, pubOUID, pubProject, pubAgent, pubEnv)
+	require.NoError(t, err)
+	assert.Same(t, existing, version)
+	assert.Empty(t, recorder.events, "nothing changed, so nothing is recorded")
+}
+
+func TestPublishVersionRefusesWhenThePortalIsNotConfigured(t *testing.T) {
+	f := newPublicationFixture(t)
+	f.oc = &clientmocks.OpenChoreoClientMock{} // nothing is looked up
+
+	_, err := f.svcWithOrigin("").PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+	verr := utils.IsValidationError(err)
+	require.NotNil(t, verr, "a 400, not a 500: %v", err)
+	assert.Equal(t, "The Agent Portal is not configured on this platform", verr.Message)
+}
+
+func TestPublishVersionRefusesAnIneligibleAgentNamingTheCheck(t *testing.T) {
 	f := newPublicationFixture(t)
 	f.config.CORSEnabled = false
 
-	_, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, validListing())
+	_, err := f.svc().PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
 	verr := utils.IsValidationError(err)
 	require.NotNil(t, verr, "want a validation error, got %v", err)
 	assert.Contains(t, verr.Message, "CORS must be enabled")
-	assert.Empty(t, f.upserted)
+	assert.Empty(t, f.added)
 	assert.Empty(t, f.deploy.origins)
 }
 
-func TestPublishRequiresTheProductionTier(t *testing.T) {
+func TestPublishVersionRequiresTheProductionTier(t *testing.T) {
 	f := newPublicationFixture(t)
 	ctx := jwtassertion.ContextWithTokenClaimsAndScope(auditableCtx(t), &jwtassertion.TokenClaims{
 		Sub: pubPublisherSub, OuId: pubOUID, Scope: audit.ScopesOf([]rbac.Permission{rbac.AgentEnvNonProduction}),
 	})
 
-	_, err := f.svc().Publish(ctx, pubOUID, pubProject, pubAgent, pubEnv, validListing())
+	_, err := f.svc().PublishVersion(ctx, pubOUID, pubProject, pubAgent, pubEnv)
 	assert.ErrorIs(t, err, utils.ErrForbidden)
-	assert.Empty(t, f.upserted)
+	assert.Empty(t, f.added)
 	assert.Empty(t, f.deploy.origins)
 }
 
-func TestPublishFromAnotherEnvironmentConflictsBeforeTouchingCORS(t *testing.T) {
+func TestPublishVersionWithoutAListingConflictsBeforeTouchingCORS(t *testing.T) {
 	f := newPublicationFixture(t)
-	f.repo.GetByAgentFunc = func(_ context.Context, _, _, _ string) (*models.AgentPublication, error) {
-		return &models.AgentPublication{EnvironmentUUID: uuid.New(), EnvironmentName: "production-eu"}, nil
-	}
-	f.repo.UpsertFunc = nil // must not be reached
+	f.listing = nil
+	f.repo.AddFunc = nil // must not be reached
 
-	_, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, validListing())
-	assert.ErrorIs(t, err, utils.ErrAgentPublishedElsewhere)
-	assert.Contains(t, err.Error(), "production-eu", "the owner is told where it is published")
+	_, err := f.svc().PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+	assert.ErrorIs(t, err, utils.ErrAgentPortalListingRequired)
 	assert.Empty(t, f.deploy.origins, "a doomed publish does not restart the agent")
 }
 
-func TestPublishThatLosesTheRaceRemovesTheOriginItAdded(t *testing.T) {
+func TestPublishVersionThatLosesTheRaceWithTheListingsRemovalTakesTheOriginBack(t *testing.T) {
 	f := newPublicationFixture(t)
 	f.allowCORSChanges()
-	f.repo.UpsertFunc = func(_ context.Context, _ *models.AgentPublication) (*models.AgentPublication, error) {
-		return nil, repositories.ErrAgentPublishedFromOtherEnvironment
+	f.repo.AddFunc = func(context.Context, string, string, string, *models.AgentPublication) (*models.AgentPublication, bool, error) {
+		return nil, false, repositories.ErrAgentPortalListingNotFound
 	}
+	ctx, recorder := recordedPublisherCtx()
 
-	_, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, validListing())
-	assert.ErrorIs(t, err, utils.ErrAgentPublishedElsewhere)
+	_, err := f.svc().PublishVersion(ctx, pubOUID, pubProject, pubAgent, pubEnv)
+	assert.ErrorIs(t, err, utils.ErrAgentPortalListingRequired)
 	assert.Equal(t, [][]string{{pubOwnerOrigin, pubPortalOrigin}, {pubOwnerOrigin}}, f.deploy.origins,
 		"the origin is added, then taken back out")
+	done := completion(t, recorder, audit.ActionAgentPublishToPortal)
+	assert.Equal(t, audit.OutcomeFailure, done.Outcome)
+	assert.Equal(t, true, done.Details["corsOriginRemoved"])
 }
 
-func TestPublishDoesNotMaskARepositoryError(t *testing.T) {
+func TestPublishVersionThatLosesTheRaceWithTheSamePublishKeepsTheOrigin(t *testing.T) {
 	f := newPublicationFixture(t)
-	boom := errors.New("database down")
-	f.repo.GetByAgentFunc = func(_ context.Context, _, _, _ string) (*models.AgentPublication, error) {
-		return nil, boom
+	f.allowCORSChanges()
+	existing := &models.AgentPublication{ID: uuid.New(), ListingID: pubListingID, EnvironmentUUID: pubEnvUUID}
+	f.repo.AddFunc = func(context.Context, string, string, string, *models.AgentPublication) (*models.AgentPublication, bool, error) {
+		return existing, false, nil
 	}
 
-	_, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, validListing())
-	assert.ErrorIs(t, err, boom)
-	assert.NotErrorIs(t, err, utils.ErrAgentPublishedElsewhere)
-	assert.Empty(t, f.deploy.origins)
+	version, err := f.svc().PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+	require.NoError(t, err)
+	assert.Same(t, existing, version)
+	assert.Equal(t, [][]string{{pubOwnerOrigin, pubPortalOrigin}}, f.deploy.origins,
+		"the concurrent publish may rely on the origin, so it stays")
 }
 
-func TestPublishReportsAFailedCORSUpdateWithoutListing(t *testing.T) {
+func TestPublishVersionDoesNotMaskARepositoryError(t *testing.T) {
+	boom := errors.New("database down")
+	t.Run("listing lookup", func(t *testing.T) {
+		f := newPublicationFixture(t)
+		f.listings.GetByAgentFunc = func(context.Context, string, string, string) (*models.AgentPortalListing, error) {
+			return nil, boom
+		}
+		_, err := f.svc().PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+		assert.ErrorIs(t, err, boom)
+		assert.NotErrorIs(t, err, utils.ErrAgentPortalListingRequired)
+		assert.Empty(t, f.deploy.origins)
+	})
+	t.Run("version lookup", func(t *testing.T) {
+		f := newPublicationFixture(t)
+		f.repo.GetFunc = func(context.Context, string, string, string, uuid.UUID) (*models.AgentPublication, error) {
+			return nil, boom
+		}
+		_, err := f.svc().PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+		assert.ErrorIs(t, err, boom)
+		assert.Empty(t, f.deploy.origins)
+	})
+}
+
+func TestPublishVersionReportsAFailedCORSUpdateWithoutPublishing(t *testing.T) {
 	f := newPublicationFixture(t)
 	boom := errors.New("release binding update failed")
 	f.deploy.UpdateAgentDeploySettingsFunc = func(*spec.UpdateAgentDeploySettingsRequest) error { return boom }
 
-	_, err := f.svc().Publish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv, validListing())
+	_, err := f.svc().PublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
 	assert.ErrorIs(t, err, boom)
-	assert.Empty(t, f.upserted, "an agent the portal cannot reach is not listed")
+	assert.Empty(t, f.added, "a version the portal cannot reach is not published")
 }
 
-// A caller allowed to publish, on a context with no audit recorder.
-func unrecordedPublisherCtx() context.Context {
-	return jwtassertion.ContextWithTokenClaimsAndScope(context.Background(), &jwtassertion.TokenClaims{
-		Sub:   pubPublisherSub,
-		OuId:  pubOUID,
-		Scope: audit.ScopesOf([]rbac.Permission{rbac.AgentEnvNonProduction, rbac.AgentEnvProduction}),
-	})
-}
-
-func TestPublishIsRefusedWhenItCannotBeRecorded(t *testing.T) {
+func TestPublishVersionIsRefusedWhenItCannotBeRecorded(t *testing.T) {
 	f := newPublicationFixture(t) // CORS changes stay disallowed
-	f.repo.UpsertFunc = nil       // must not be reached
+	f.repo.AddFunc = nil          // must not be reached
 
-	_, err := f.svc().Publish(unrecordedPublisherCtx(), pubOUID, pubProject, pubAgent, pubEnv, validListing())
+	_, err := f.svc().PublishVersion(unrecordedPublisherCtx(), pubOUID, pubProject, pubAgent, pubEnv)
 	assert.ErrorIs(t, err, audit.ErrRecorderUnavailable)
 }
 
-func TestUnpublishIsRefusedWhenItCannotBeRecorded(t *testing.T) {
-	f := newPublicationFixture(t) // DeleteFunc stays nil: nothing may be removed
-
-	err := f.svc().Unpublish(unrecordedPublisherCtx(), pubOUID, pubProject, pubAgent, pubEnv)
-	assert.ErrorIs(t, err, audit.ErrRecorderUnavailable)
-}
-
-// ---- Unpublish ----
+// ---- UnpublishVersion ----
 
 func (f *publicationFixture) deleteReturns(row *models.AgentPublication, err error) {
 	f.repo.DeleteFunc = func(_ context.Context, ouID, _, _ string, envUUID uuid.UUID) (*models.AgentPublication, error) {
 		assert.Equal(f.t, pubOUID, ouID)
-		assert.Equal(f.t, pubEnvUUID, envUUID, "only this environment's publication is removed")
+		assert.Equal(f.t, pubEnvUUID, envUUID, "only this environment's version is removed")
 		return row, err
 	}
 }
 
-func TestUnpublishRemovesTheOriginPublishingAdded(t *testing.T) {
+func TestUnpublishVersionRemovesTheOriginPublishingAdded(t *testing.T) {
 	f := newPublicationFixture(t)
 	f.allowCORSChanges()
 	f.config.CORSAllowOrigins = []string{pubOwnerOrigin, pubPortalOrigin}
-	f.deleteReturns(&models.AgentPublication{CORSOriginAdded: true}, nil)
+	f.deleteReturns(&models.AgentPublication{ListingID: pubListingID, CORSOriginAdded: true}, nil)
+	ctx, recorder := recordedPublisherCtx()
 
-	require.NoError(t, f.svc().Unpublish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv))
+	require.NoError(t, f.svc().UnpublishVersion(ctx, pubOUID, pubProject, pubAgent, pubEnv))
 	assert.Equal(t, [][]string{{pubOwnerOrigin}}, f.deploy.origins)
+	done := completion(t, recorder, audit.ActionAgentUnpublishFromPortal)
+	assert.Equal(t, audit.OutcomeSuccess, done.Outcome)
+	assert.Equal(t, pubListingID.String(), done.Details["listingId"])
+	assert.Equal(t, true, done.Details["corsOriginRemoved"])
 }
 
-func TestUnpublishLeavesAnOriginTheOwnerAdded(t *testing.T) {
+func TestUnpublishVersionLeavesAnOriginTheOwnerAdded(t *testing.T) {
 	f := newPublicationFixture(t)
 	f.config.CORSAllowOrigins = []string{pubOwnerOrigin, pubPortalOrigin} // CORS must not change
 	f.deleteReturns(&models.AgentPublication{CORSOriginAdded: false}, nil)
 
-	require.NoError(t, f.svc().Unpublish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv))
+	require.NoError(t, f.svc().UnpublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv))
 }
 
-func TestUnpublishSucceedsWhenTheOriginCannotBeRemoved(t *testing.T) {
+func TestUnpublishVersionSucceedsWhenTheOriginCannotBeRemoved(t *testing.T) {
 	t.Run("the CORS update fails", func(t *testing.T) {
 		f := newPublicationFixture(t)
 		f.config.CORSAllowOrigins = []string{pubOwnerOrigin, pubPortalOrigin}
@@ -520,8 +800,8 @@ func TestUnpublishSucceedsWhenTheOriginCannotBeRemoved(t *testing.T) {
 		}
 		f.deleteReturns(&models.AgentPublication{CORSOriginAdded: true}, nil)
 
-		assert.NoError(t, f.svc().Unpublish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv),
-			"the listing is gone, so the unpublish succeeded")
+		assert.NoError(t, f.svc().UnpublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv),
+			"the version is gone, so the unpublish succeeded")
 		assert.Len(t, f.deploy.origins, 1, "the removal was attempted")
 	})
 	t.Run("the portal is the only origin", func(t *testing.T) {
@@ -529,34 +809,50 @@ func TestUnpublishSucceedsWhenTheOriginCannotBeRemoved(t *testing.T) {
 		f.config.CORSAllowOrigins = []string{pubPortalOrigin} // an empty list cannot be saved: CORS must not change
 		f.deleteReturns(&models.AgentPublication{CORSOriginAdded: true}, nil)
 
-		assert.NoError(t, f.svc().Unpublish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv))
+		assert.NoError(t, f.svc().UnpublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv))
 	})
 }
 
-func TestUnpublishReportsAnAgentNotPublishedHere(t *testing.T) {
-	f := newPublicationFixture(t)
-	f.deleteReturns(nil, repositories.ErrAgentPublicationNotFound)
+func TestUnpublishVersionReportsAnEnvironmentNotPublished(t *testing.T) {
+	t.Run("no version here", func(t *testing.T) {
+		f := newPublicationFixture(t)
+		f.deleteReturns(nil, repositories.ErrAgentPublicationNotFound)
 
-	err := f.svc().Unpublish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
-	assert.ErrorIs(t, err, utils.ErrAgentNotPublished)
+		err := f.svc().UnpublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+		assert.ErrorIs(t, err, utils.ErrAgentNotPublished)
+	})
+	t.Run("no listing at all", func(t *testing.T) {
+		f := newPublicationFixture(t) // DeleteFunc stays nil: nothing may be removed
+		f.listing = nil
+
+		err := f.svc().UnpublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+		assert.ErrorIs(t, err, utils.ErrAgentNotPublished)
+	})
 }
 
-func TestUnpublishDoesNotMaskARepositoryErrorAsNotPublished(t *testing.T) {
+func TestUnpublishVersionDoesNotMaskARepositoryErrorAsNotPublished(t *testing.T) {
 	f := newPublicationFixture(t)
 	boom := errors.New("database down")
 	f.deleteReturns(nil, boom)
 
-	err := f.svc().Unpublish(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
+	err := f.svc().UnpublishVersion(publisherCtx(t), pubOUID, pubProject, pubAgent, pubEnv)
 	assert.ErrorIs(t, err, boom)
 	assert.NotErrorIs(t, err, utils.ErrAgentNotPublished)
 }
 
-func TestUnpublishRequiresTheProductionTier(t *testing.T) {
+func TestUnpublishVersionRequiresTheProductionTier(t *testing.T) {
 	f := newPublicationFixture(t) // DeleteFunc stays nil: nothing may be removed
 	ctx := jwtassertion.ContextWithTokenClaimsAndScope(auditableCtx(t), &jwtassertion.TokenClaims{
 		Sub: pubPublisherSub, OuId: pubOUID, Scope: audit.ScopesOf([]rbac.Permission{rbac.AgentEnvNonProduction}),
 	})
 
-	err := f.svc().Unpublish(ctx, pubOUID, pubProject, pubAgent, pubEnv)
+	err := f.svc().UnpublishVersion(ctx, pubOUID, pubProject, pubAgent, pubEnv)
 	assert.ErrorIs(t, err, utils.ErrForbidden)
+}
+
+func TestUnpublishVersionIsRefusedWhenItCannotBeRecorded(t *testing.T) {
+	f := newPublicationFixture(t) // DeleteFunc stays nil: nothing may be removed
+
+	err := f.svc().UnpublishVersion(unrecordedPublisherCtx(), pubOUID, pubProject, pubAgent, pubEnv)
+	assert.ErrorIs(t, err, audit.ErrRecorderUnavailable)
 }
