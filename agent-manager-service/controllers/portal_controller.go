@@ -34,8 +34,11 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/utils"
 )
 
-// PathParamPublicationID names a published agent in the portal API.
-const PathParamPublicationID = "publicationId"
+// Path parameters of the portal API: a listing (one agent) and one of its versions.
+const (
+	PathParamListingID     = "listingId"
+	PathParamPublicationID = "publicationId"
+)
 
 // PortalController serves the Agent Portal catalog and chat keys.
 type PortalController interface {
@@ -63,7 +66,7 @@ func (c *portalController) ListPortalAgents(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	page, err := c.portalService.ListAgents(r.Context(), middleware.OUIDFromRequest(r), models.AgentPublicationFilter{
+	page, err := c.portalService.ListAgents(r.Context(), middleware.OUIDFromRequest(r), models.AgentPortalListingFilter{
 		Search: query.Get("search"),
 		Tag:    query.Get("tag"),
 		Limit:  limit,
@@ -88,7 +91,7 @@ func (c *portalController) ListPortalAgents(w http.ResponseWriter, r *http.Reque
 }
 
 func (c *portalController) GetPortalAgent(w http.ResponseWriter, r *http.Request) {
-	id, ok := publicationIDOf(w, r)
+	id, ok := portalIDOf(w, r, PathParamListingID)
 	if !ok {
 		return
 	}
@@ -101,11 +104,15 @@ func (c *portalController) GetPortalAgent(w http.ResponseWriter, r *http.Request
 }
 
 func (c *portalController) IssuePortalChatKey(w http.ResponseWriter, r *http.Request) {
-	id, ok := publicationIDOf(w, r)
+	listingID, ok := portalIDOf(w, r, PathParamListingID)
 	if !ok {
 		return
 	}
-	key, err := c.portalService.IssueChatKey(r.Context(), middleware.OUIDFromRequest(r), id,
+	publicationID, ok := portalIDOf(w, r, PathParamPublicationID)
+	if !ok {
+		return
+	}
+	key, err := c.portalService.IssueChatKey(r.Context(), middleware.OUIDFromRequest(r), listingID, publicationID,
 		jwtassertion.CallerSubject(r.Context()))
 	if err != nil {
 		writePortalError(w, r, err, "Failed to issue a chat key")
@@ -120,22 +127,27 @@ func (c *portalController) IssuePortalChatKey(w http.ResponseWriter, r *http.Req
 		spec.NewPortalChatKeyResponse(key.APIKey, expiresAt, key.GatewayConnected, key.ChatURL))
 }
 
+// toSpecPortalAgent never includes project, agent or environment names or IDs: portal users
+// see only the listing's details and each version's label.
 func toSpecPortalAgent(a *models.PortalAgent) spec.PortalAgent {
-	p := a.Publication
-	tags := p.Tags
-	if tags == nil {
-		tags = []string{}
+	versions := make([]spec.PortalAgentVersion, 0, len(a.Versions))
+	for i := range a.Versions {
+		v := &a.Versions[i]
+		sv := spec.NewPortalAgentVersion(v.Publication.ID.String(), v.Label, v.Available, v.Publication.CreatedAt)
+		if v.UnavailableReason != "" {
+			sv.SetUnavailableReason(spec.PortalVersionUnavailableReason(v.UnavailableReason))
+		}
+		versions = append(versions, *sv)
 	}
-	out := spec.NewPortalAgent(p.ID.String(), p.DisplayName, p.Description, tags, p.UpdatedAt, a.Available)
-	if p.IconURL != "" {
-		out.SetIconUrl(p.IconURL)
-	}
-	return *out
+	l := &a.Listing
+	return *spec.NewPortalAgent(l.ID.String(), l.DisplayName, l.Description, nonNilTags(l.Tags), l.UpdatedAt,
+		a.Available, versions)
 }
 
-// publicationIDOf parses the path's publication ID. A malformed one names no published agent: 404.
-func publicationIDOf(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	id, err := uuid.Parse(r.PathValue(PathParamPublicationID))
+// portalIDOf parses a listing or version ID from the path. A malformed one names no published
+// agent: 404.
+func portalIDOf(w http.ResponseWriter, r *http.Request, param string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(r.PathValue(param))
 	if err != nil {
 		utils.WriteErrorResponse(w, http.StatusNotFound, utils.ErrPortalAgentNotFound.Error())
 		return uuid.Nil, false

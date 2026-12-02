@@ -25,10 +25,10 @@ import (
 const portalAgentsBase = "/orgs/{orgName}/portal/agents"
 
 // registerPortalRoutes serves the Agent Portal. Every portal user in the organization sees every
-// published agent; the chat key is the only write, and an audited credential issue.
+// listed agent; the chat key, issued per version, is the only write, and an audited credential issue.
 func registerPortalRoutes(rr *middleware.RouteRegistrar, ctrl controllers.PortalController) {
 	rr.HandleFuncWithValidationAndAuthz("GET "+portalAgentsBase, rbac.AgentPortalRead, ctrl.ListPortalAgents)
-	rr.HandleFuncWithValidationAndAuthz("GET "+portalAgentsBase+"/{publicationId}", rbac.AgentPortalRead, ctrl.GetPortalAgent)
-	rr.HandleFuncWithValidationAndAuthz("POST "+portalAgentsBase+"/{publicationId}/chat-key", rbac.AgentPortalChat,
-		ctrl.IssuePortalChatKey)
+	rr.HandleFuncWithValidationAndAuthz("GET "+portalAgentsBase+"/{listingId}", rbac.AgentPortalRead, ctrl.GetPortalAgent)
+	rr.HandleFuncWithValidationAndAuthz("POST "+portalAgentsBase+"/{listingId}/versions/{publicationId}/chat-key",
+		rbac.AgentPortalChat, ctrl.IssuePortalChatKey)
 }

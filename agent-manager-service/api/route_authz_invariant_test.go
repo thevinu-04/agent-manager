@@ -183,10 +183,6 @@ var declaredButUnenforcedPermissions = map[string]string{
 	// rbac/predefined_roles.go and what the API actually checks. Removing an
 	// entry from this map (because the route now enforces it) is the fix; this
 	// map exists to stop the list growing silently.
-	"AgentEnvProduction": "NOT ENFORCED BY A ROUTE REGISTRAR: the tier a deploy/promote/config-update " +
-		"lands in is only known once the request body or pipeline is resolved, so no route can " +
-		"declare it statically. services.requireEnvTier checks it dynamically in the service layer " +
-		"once the target environment's IsProduction flag is known.",
 	"AgentRollback": "NOT ENFORCED: no rollback route consults it",
 	"OrgAssignRole": "NOT ENFORCED: role assignment goes through " +
 		"POST /identities/roles/{roleID}/assignees/add, which requires RoleUpdate instead",

@@ -22,15 +22,26 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/rbac"
 )
 
-const agentPublicationBase = "/orgs/{orgName}/projects/{projName}/agents/{agentName}/environments/{envID}/publication"
+const (
+	agentPortalListingPath = "/orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing"
+	agentPublicationBase   = "/orgs/{orgName}/projects/{projName}/agents/{agentName}/environments/{envID}/publication"
+)
 
-// registerAgentPublicationRoutes gates writes like the deploy-settings save: agent:update is the
-// capability and the tier floor the early deny. Only production environments can be published, so
-// the service's requireEnvironmentTier also demands agent:env-production.
+// registerAgentPublicationRoutes gates the listing and its versions. Listing writes name no
+// environment, yet they change what the production versions show, so they declare
+// agent:env-production on the route. Version writes are gated like the deploy-settings save:
+// agent:update is the capability and the tier floor the early deny. Only production environments
+// can be published, so the service's requireEnvironmentTier also demands agent:env-production.
 func registerAgentPublicationRoutes(rr *middleware.RouteRegistrar, ctrl controllers.AgentPublicationController) {
+	rr.HandleFuncWithValidationAndAuthz("GET "+agentPortalListingPath, rbac.AgentRead, ctrl.GetAgentPortalListing)
+	rr.HandleFuncWithValidationAndAllAuthz("PUT "+agentPortalListingPath, ctrl.SaveAgentPortalListing,
+		rbac.AgentUpdate, rbac.AgentEnvProduction)
+	rr.HandleFuncWithValidationAndAllAuthz("DELETE "+agentPortalListingPath, ctrl.RemoveAgentPortalListing,
+		rbac.AgentUpdate, rbac.AgentEnvProduction)
+
 	rr.HandleFuncWithValidationAndAuthz("GET "+agentPublicationBase, rbac.AgentRead, ctrl.GetAgentPublication)
-	rr.HandleFuncWithValidationAndAllAuthz("PUT "+agentPublicationBase, ctrl.PublishAgent,
+	rr.HandleFuncWithValidationAndAllAuthz("PUT "+agentPublicationBase, ctrl.PublishAgentVersion,
 		rbac.AgentUpdate, rbac.AgentEnvNonProduction)
-	rr.HandleFuncWithValidationAndAllAuthz("DELETE "+agentPublicationBase, ctrl.UnpublishAgent,
+	rr.HandleFuncWithValidationAndAllAuthz("DELETE "+agentPublicationBase, ctrl.UnpublishAgentVersion,
 		rbac.AgentUpdate, rbac.AgentEnvNonProduction)
 }

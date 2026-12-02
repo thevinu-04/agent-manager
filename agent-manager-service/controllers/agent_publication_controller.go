@@ -21,6 +21,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/wso2/agent-manager/agent-manager-service/middleware"
 	"github.com/wso2/agent-manager/agent-manager-service/middleware/logger"
 	"github.com/wso2/agent-manager/agent-manager-service/models"
 	"github.com/wso2/agent-manager/agent-manager-service/services"
@@ -28,11 +29,15 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/utils"
 )
 
-// AgentPublicationController publishes agents to the Agent Portal.
+// AgentPublicationController manages an agent's Agent Portal listing and publishes its
+// production environments to it as versions.
 type AgentPublicationController interface {
+	GetAgentPortalListing(w http.ResponseWriter, r *http.Request)
+	SaveAgentPortalListing(w http.ResponseWriter, r *http.Request)
+	RemoveAgentPortalListing(w http.ResponseWriter, r *http.Request)
 	GetAgentPublication(w http.ResponseWriter, r *http.Request)
-	PublishAgent(w http.ResponseWriter, r *http.Request)
-	UnpublishAgent(w http.ResponseWriter, r *http.Request)
+	PublishAgentVersion(w http.ResponseWriter, r *http.Request)
+	UnpublishAgentVersion(w http.ResponseWriter, r *http.Request)
 }
 
 type agentPublicationController struct {
@@ -42,6 +47,53 @@ type agentPublicationController struct {
 // NewAgentPublicationController creates an AgentPublicationController.
 func NewAgentPublicationController(publicationService services.AgentPublicationService) AgentPublicationController {
 	return &agentPublicationController{publicationService: publicationService}
+}
+
+func (c *agentPublicationController) GetAgentPortalListing(w http.ResponseWriter, r *http.Request) {
+	ouID, projName, agentName := agentPath(r)
+	agent, err := c.publicationService.GetListing(r.Context(), ouID, projName, agentName)
+	if err != nil {
+		writeAgentPublicationError(w, r, err, "Failed to get the agent's Agent Portal listing")
+		return
+	}
+	utils.WriteSuccessResponse(w, http.StatusOK, toSpecAgentPortalListing(&agent.Listing, agent.Versions))
+}
+
+func (c *agentPublicationController) SaveAgentPortalListing(w http.ResponseWriter, r *http.Request) {
+	ouID, projName, agentName := agentPath(r)
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req spec.SaveAgentPortalListingRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		utils.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	listing, err := c.publicationService.SaveListing(r.Context(), ouID, projName, agentName, models.AgentPortalListingRequest{
+		DisplayName: req.DisplayName,
+		Description: req.GetDescription(),
+		Tags:        req.Tags,
+	})
+	if err != nil {
+		writeAgentPublicationError(w, r, err, "Failed to save the agent's Agent Portal listing")
+		return
+	}
+	// A saved listing's versions are unchanged; the console re-reads the listing to show them.
+	agent, err := c.publicationService.GetListing(r.Context(), ouID, projName, agentName)
+	if err != nil {
+		// Saved, but the versions could not be read: answer with the details alone.
+		logger.GetLogger(r.Context()).Warn("Could not read the saved listing's versions", "listingId", listing.ID, "error", err)
+		utils.WriteSuccessResponse(w, http.StatusOK, toSpecAgentPortalListing(listing, nil))
+		return
+	}
+	utils.WriteSuccessResponse(w, http.StatusOK, toSpecAgentPortalListing(&agent.Listing, agent.Versions))
+}
+
+func (c *agentPublicationController) RemoveAgentPortalListing(w http.ResponseWriter, r *http.Request) {
+	ouID, projName, agentName := agentPath(r)
+	if err := c.publicationService.RemoveListing(r.Context(), ouID, projName, agentName); err != nil {
+		writeAgentPublicationError(w, r, err, "Failed to remove the agent from the Agent Portal")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (c *agentPublicationController) GetAgentPublication(w http.ResponseWriter, r *http.Request) {
@@ -58,47 +110,56 @@ func (c *agentPublicationController) GetAgentPublication(w http.ResponseWriter, 
 	utils.WriteSuccessResponse(w, http.StatusOK, resp)
 }
 
-func (c *agentPublicationController) PublishAgent(w http.ResponseWriter, r *http.Request) {
+func (c *agentPublicationController) PublishAgentVersion(w http.ResponseWriter, r *http.Request) {
 	ouID, projName, agentName, envName := agentCardPath(r)
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	var req spec.PublishAgentRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		utils.WriteErrorResponse(w, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-	pub, err := c.publicationService.Publish(r.Context(), ouID, projName, agentName, envName, models.AgentPublicationRequest{
-		DisplayName: req.DisplayName,
-		Description: req.GetDescription(),
-		IconURL:     req.GetIconUrl(),
-		Tags:        req.Tags,
-	})
+	version, err := c.publicationService.PublishVersion(r.Context(), ouID, projName, agentName, envName)
 	if err != nil {
-		writeAgentPublicationError(w, r, err, "Failed to publish the agent")
+		writeAgentPublicationError(w, r, err, "Failed to publish the environment")
 		return
 	}
-	utils.WriteSuccessResponse(w, http.StatusOK, toSpecAgentPublication(pub))
+	utils.WriteSuccessResponse(w, http.StatusOK, toSpecAgentPublication(version))
 }
 
-func (c *agentPublicationController) UnpublishAgent(w http.ResponseWriter, r *http.Request) {
+func (c *agentPublicationController) UnpublishAgentVersion(w http.ResponseWriter, r *http.Request) {
 	ouID, projName, agentName, envName := agentCardPath(r)
-	if err := c.publicationService.Unpublish(r.Context(), ouID, projName, agentName, envName); err != nil {
-		writeAgentPublicationError(w, r, err, "Failed to unpublish the agent")
+	if err := c.publicationService.UnpublishVersion(r.Context(), ouID, projName, agentName, envName); err != nil {
+		writeAgentPublicationError(w, r, err, "Failed to unpublish the environment")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func agentPath(r *http.Request) (ouID, projName, agentName string) {
+	return middleware.OUIDFromRequest(r), r.PathValue(utils.PathParamProjName), r.PathValue(utils.PathParamAgentName)
+}
+
+func toSpecAgentPortalListing(l *models.AgentPortalListing, versions []models.PortalAgentVersion) spec.AgentPortalListing {
+	out := make([]spec.AgentPortalListingVersion, 0, len(versions))
+	for i := range versions {
+		v := &versions[i]
+		p := &v.Publication
+		sv := spec.NewAgentPortalListingVersion(p.ID.String(), p.EnvironmentUUID.String(), p.EnvironmentName,
+			v.Available, p.PublishedBy, p.CreatedAt)
+		if v.UnavailableReason != "" {
+			sv.SetUnavailableReason(spec.PortalVersionUnavailableReason(v.UnavailableReason))
+		}
+		out = append(out, *sv)
+	}
+	return *spec.NewAgentPortalListing(l.ID.String(), l.DisplayName, l.Description, nonNilTags(l.Tags),
+		l.CreatedAt, l.UpdatedAt, out)
+}
+
 func toSpecAgentPublication(p *models.AgentPublication) spec.AgentPublication {
-	tags := p.Tags
+	return *spec.NewAgentPublication(p.ID.String(), p.ListingID.String(), p.EnvironmentUUID.String(),
+		p.EnvironmentName, p.PublishedBy, p.CreatedAt, p.UpdatedAt)
+}
+
+// nonNilTags keeps a listing without tags an empty JSON array rather than null.
+func nonNilTags(tags []string) []string {
 	if tags == nil {
-		tags = []string{}
+		return []string{}
 	}
-	out := spec.NewAgentPublication(p.ID.String(), p.ProjectName, p.AgentName, p.EnvironmentName,
-		p.DisplayName, p.Description, tags, p.PublishedBy, p.CreatedAt, p.UpdatedAt)
-	if p.IconURL != "" {
-		out.SetIconUrl(p.IconURL)
-	}
-	return *out
+	return tags
 }
 
 func toSpecEligibility(status *models.AgentPublicationStatus) spec.AgentPublicationEligibility {
@@ -118,10 +179,10 @@ func toSpecEligibility(status *models.AgentPublicationStatus) spec.AgentPublicat
 func writeAgentPublicationError(w http.ResponseWriter, r *http.Request, err error, fallback string) {
 	logger.GetLogger(r.Context()).Warn("Agent publication request failed", "path", r.URL.Path, "error", err)
 	switch {
-	case errors.Is(err, utils.ErrAgentNotPublished):
+	case errors.Is(err, utils.ErrAgentNotPublished), errors.Is(err, utils.ErrAgentPortalListingNotFound):
 		utils.WriteErrorResponse(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, utils.ErrAgentPublishedElsewhere):
-		// The console shows the message, so it carries the environment and the way out.
+	case errors.Is(err, utils.ErrAgentPortalListingRequired):
+		// The console shows the message, so it carries the way out.
 		utils.WriteErrorResponse(w, http.StatusConflict, err.Error())
 	default:
 		handleCommonErrors(w, err, fallback)

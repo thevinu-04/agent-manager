@@ -9,9 +9,6 @@ package wiring
 import (
 	"context"
 	"fmt"
-	"log/slog"
-	"time"
-
 	"github.com/google/wire"
 	"github.com/wso2/agent-manager/agent-manager-service/audit"
 	"github.com/wso2/agent-manager/agent-manager-service/clients/observersvc"
@@ -34,6 +31,8 @@ import (
 	"github.com/wso2/agent-manager/agent-manager-service/utils"
 	"github.com/wso2/agent-manager/agent-manager-service/websocket"
 	"gorm.io/gorm"
+	"log/slog"
+	"time"
 )
 
 // Injectors from wire.go:
@@ -144,8 +143,8 @@ func InitializeAppParamsWithEnvThunderEndpoints(cfg *config.Config, db *gorm.DB,
 	buildTokenIssuer := ProvideBuildTokenIssuer(configConfig, logger, secretManagementClient)
 	agentExposurePublisher := services.NewAgentExposurePublisher(txRunner, platformAgentExposureRepository, artifactRepository, deploymentRepository, gatewayRepository, core, logger)
 	a2APublisher := services.NewA2APublisher(txRunner, platformAgentExposureRepository, a2AProxyRepository, a2AAgentCardRepository, artifactRepository, deploymentRepository, logger, agentExposurePublisher, a2AAgentKind)
-	agentPublicationRepository := ProvideAgentPublicationRepository(db)
-	agentManagerService := services.NewAgentManagerService(db, openChoreoClient, secretManagementClient, repositoryService, agentTokenManagerService, agentConfigRepository, agentConfigurationService, agentKindService, artifactRepository, aiApplicationService, gatewayRepository, agentThunderProvisioning, monitorManagerService, agentIdentityInjectionService, identityClient, buildSecretProvisioner, buildTokenIssuer, a2APublisher, a2AAgentCardRepository, deploymentRepository, gatewayEventsService, agentExposurePublisher, restAgentKind, agentPublicationRepository, logger)
+	agentPortalListingRepository := ProvideAgentPortalListingRepository(db)
+	agentManagerService := services.NewAgentManagerService(db, openChoreoClient, secretManagementClient, repositoryService, agentTokenManagerService, agentConfigRepository, agentConfigurationService, agentKindService, artifactRepository, aiApplicationService, gatewayRepository, agentThunderProvisioning, monitorManagerService, agentIdentityInjectionService, identityClient, buildSecretProvisioner, buildTokenIssuer, a2APublisher, a2AAgentCardRepository, deploymentRepository, gatewayEventsService, agentExposurePublisher, restAgentKind, agentPortalListingRepository, logger)
 	eventRepository := repositories.NewEventRepository(db)
 	eventSubscriptionService := services.NewEventSubscriptionService(eventRepository, openChoreoClient, logger)
 	agentController := controllers.NewAgentController(agentManagerService, agentKindService, eventSubscriptionService)
@@ -154,6 +153,7 @@ func InitializeAppParamsWithEnvThunderEndpoints(cfg *config.Config, db *gorm.DB,
 	agentTokenController := controllers.NewAgentTokenController(agentTokenManagerService)
 	repositoryController := controllers.NewRepositoryController(repositoryService)
 	prober := thundersvc.NewProber()
+	agentPublicationRepository := ProvideAgentPublicationRepository(db)
 	environmentService := services.NewEnvironmentService(logger, gatewayRepository, openChoreoClient, prober, agentConfigurationService, envThunderSystemClientRepository, envThunderURLRepository, v, a2AAgentCardRepository, a2APublisher, agentConfigRepository, agentPublicationRepository)
 	environmentController := controllers.NewEnvironmentController(environmentService)
 	worker := reconcile.NewWorker(core, logger)
@@ -177,9 +177,9 @@ func InitializeAppParamsWithEnvThunderEndpoints(cfg *config.Config, db *gorm.DB,
 	a2AAgentCardService := services.NewA2AAgentCardService(openChoreoClient, a2AAgentCardRepository, a2AProxyHooks, logger)
 	a2AAgentCardController := controllers.NewA2AAgentCardController(a2AAgentCardService)
 	a2AProxyController := controllers.NewA2AProxyController(a2AProxyService)
-	agentPublicationService := ProvideAgentPublicationService(cfg, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, logger)
+	agentPublicationService := ProvideAgentPublicationService(cfg, agentPortalListingRepository, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, txRunner, logger)
 	agentPublicationController := controllers.NewAgentPublicationController(agentPublicationService)
-	portalService := ProvidePortalService(cfg, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, agentAPIKeyService, logger)
+	portalService := ProvidePortalService(cfg, agentPortalListingRepository, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, agentAPIKeyService, logger)
 	portalController := controllers.NewPortalController(portalService)
 	llmProxyDeploymentController := controllers.NewLLMProxyDeploymentController(llmProxyDeploymentService)
 	mcpProxyController := controllers.NewMCPProxyController(mcpProxyService, agentConfigurationService, openChoreoClient)
@@ -404,8 +404,8 @@ func InitializeTestAppParamsWithClientMocks(cfg *config.Config, db *gorm.DB, aut
 	buildTokenIssuer := ProvideBuildTokenIssuer(configConfig, logger, secretManagementClient)
 	agentExposurePublisher := services.NewAgentExposurePublisher(txRunner, platformAgentExposureRepository, artifactRepository, deploymentRepository, gatewayRepository, core, logger)
 	a2APublisher := services.NewA2APublisher(txRunner, platformAgentExposureRepository, a2AProxyRepository, a2AAgentCardRepository, artifactRepository, deploymentRepository, logger, agentExposurePublisher, a2AAgentKind)
-	agentPublicationRepository := ProvideAgentPublicationRepository(db)
-	agentManagerService := services.NewAgentManagerService(db, openChoreoClient, secretManagementClient, repositoryService, agentTokenManagerService, agentConfigRepository, agentConfigurationService, agentKindService, artifactRepository, aiApplicationService, gatewayRepository, agentThunderProvisioningService, monitorManagerService, agentIdentityInjectionService, identityClient, buildSecretProvisioner, buildTokenIssuer, a2APublisher, a2AAgentCardRepository, deploymentRepository, gatewayEventsService, agentExposurePublisher, restAgentKind, agentPublicationRepository, logger)
+	agentPortalListingRepository := ProvideAgentPortalListingRepository(db)
+	agentManagerService := services.NewAgentManagerService(db, openChoreoClient, secretManagementClient, repositoryService, agentTokenManagerService, agentConfigRepository, agentConfigurationService, agentKindService, artifactRepository, aiApplicationService, gatewayRepository, agentThunderProvisioningService, monitorManagerService, agentIdentityInjectionService, identityClient, buildSecretProvisioner, buildTokenIssuer, a2APublisher, a2AAgentCardRepository, deploymentRepository, gatewayEventsService, agentExposurePublisher, restAgentKind, agentPortalListingRepository, logger)
 	eventRepository := repositories.NewEventRepository(db)
 	eventSubscriptionService := services.NewEventSubscriptionService(eventRepository, openChoreoClient, logger)
 	agentController := controllers.NewAgentController(agentManagerService, agentKindService, eventSubscriptionService)
@@ -414,6 +414,7 @@ func InitializeTestAppParamsWithClientMocks(cfg *config.Config, db *gorm.DB, aut
 	agentTokenController := controllers.NewAgentTokenController(agentTokenManagerService)
 	repositoryController := controllers.NewRepositoryController(repositoryService)
 	prober := thundersvc.NewProber()
+	agentPublicationRepository := ProvideAgentPublicationRepository(db)
 	environmentService := services.NewEnvironmentService(logger, gatewayRepository, openChoreoClient, prober, agentConfigurationService, envThunderSystemClientRepository, envThunderURLRepository, v, a2AAgentCardRepository, a2APublisher, agentConfigRepository, agentPublicationRepository)
 	environmentController := controllers.NewEnvironmentController(environmentService)
 	worker := reconcile.NewWorker(core, logger)
@@ -437,9 +438,9 @@ func InitializeTestAppParamsWithClientMocks(cfg *config.Config, db *gorm.DB, aut
 	a2AAgentCardService := services.NewA2AAgentCardService(openChoreoClient, a2AAgentCardRepository, a2AProxyHooks, logger)
 	a2AAgentCardController := controllers.NewA2AAgentCardController(a2AAgentCardService)
 	a2AProxyController := controllers.NewA2AProxyController(a2AProxyService)
-	agentPublicationService := ProvideAgentPublicationService(cfg, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, logger)
+	agentPublicationService := ProvideAgentPublicationService(cfg, agentPortalListingRepository, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, txRunner, logger)
 	agentPublicationController := controllers.NewAgentPublicationController(agentPublicationService)
-	portalService := ProvidePortalService(cfg, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, agentAPIKeyService, logger)
+	portalService := ProvidePortalService(cfg, agentPortalListingRepository, agentPublicationRepository, agentConfigRepository, openChoreoClient, agentManagerService, agentAPIKeyService, logger)
 	portalController := controllers.NewPortalController(portalService)
 	llmProxyDeploymentController := controllers.NewLLMProxyDeploymentController(llmProxyDeploymentService)
 	mcpProxyController := controllers.NewMCPProxyController(mcpProxyService, agentConfigurationService, openChoreoClient)
@@ -830,6 +831,7 @@ var repositoryProviderSet = wire.NewSet(
 	ProvideMCPProxyRepository, repositories.NewMCPProxyEndpointRepository, ProvideDeploymentRepository,
 	ProvidePlatformAgentExposureRepository,
 	ProvideA2AAgentCardRepository, repositories.NewMCPCapabilityDiscoveryRepository, ProvideA2AProxyRepository,
+	ProvideAgentPortalListingRepository,
 	ProvideAgentPublicationRepository,
 	ProvideArtifactRepository,
 	ProvideScoreRepository,
@@ -979,6 +981,10 @@ func ProvideA2AProxyRepository(db *gorm.DB) repositories.A2AProxyRepository {
 	return repositories.NewA2AProxyRepository(db)
 }
 
+func ProvideAgentPortalListingRepository(db *gorm.DB) repositories.AgentPortalListingRepository {
+	return repositories.NewAgentPortalListingRepository(db)
+}
+
 func ProvideAgentPublicationRepository(db *gorm.DB) repositories.AgentPublicationRepository {
 	return repositories.NewAgentPublicationRepository(db)
 }
@@ -987,19 +993,23 @@ func ProvideAgentPublicationRepository(db *gorm.DB) repositories.AgentPublicatio
 // the deploy-settings update it needs from the agent service.
 func ProvideAgentPublicationService(
 	cfg *config.Config,
+	listingRepo repositories.AgentPortalListingRepository,
 	repo repositories.AgentPublicationRepository,
 	agentConfigRepo repositories.AgentConfigRepository,
 	ocClient client.OpenChoreoClient,
 	agentService services.AgentManagerService,
+	tx services.TxRunner,
 	logger *slog.Logger,
 ) services.AgentPublicationService {
-	return services.NewAgentPublicationService(repo, agentConfigRepo, ocClient, agentService, cfg.PortalPublicOrigin, logger)
+	return services.NewAgentPublicationService(listingRepo, repo, agentConfigRepo, ocClient, agentService, tx,
+		cfg.PortalPublicOrigin, logger)
 }
 
 // ProvidePortalService passes the portal origin from config, the agent service's endpoint lookup
 // and the API key service's portal chat-key issue.
 func ProvidePortalService(
 	cfg *config.Config,
+	listingRepo repositories.AgentPortalListingRepository,
 	repo repositories.AgentPublicationRepository,
 	agentConfigRepo repositories.AgentConfigRepository,
 	ocClient client.OpenChoreoClient,
@@ -1007,7 +1017,8 @@ func ProvidePortalService(
 	apiKeyService *services.AgentAPIKeyService,
 	logger *slog.Logger,
 ) services.PortalService {
-	return services.NewPortalService(repo, agentConfigRepo, ocClient, agentService, apiKeyService, cfg.PortalPublicOrigin, logger)
+	return services.NewPortalService(listingRepo, repo, agentConfigRepo, ocClient, agentService, apiKeyService,
+		cfg.PortalPublicOrigin, logger)
 }
 
 // ProvideA2AProxyHooks gives the card service the proxy hooks only, not the whole proxy service.
