@@ -76,7 +76,17 @@ func TestDomainActionsMatchRouteDerivedActions(t *testing.T) {
 			ActionAgentUnpublishFromPortal,
 		},
 		{
-			"POST /orgs/{orgName}/portal/agents/{publicationId}/chat-key",
+			"PUT /orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing",
+			[]rbac.Permission{rbac.AgentUpdate, rbac.AgentEnvProduction},
+			ActionAgentSavePortalListing,
+		},
+		{
+			"DELETE /orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing",
+			[]rbac.Permission{rbac.AgentUpdate, rbac.AgentEnvProduction},
+			ActionAgentRemovePortalListing,
+		},
+		{
+			"POST /orgs/{orgName}/portal/agents/{listingId}/versions/{publicationId}/chat-key",
 			[]rbac.Permission{rbac.AgentPortalChat},
 			ActionAPIKeyIssuePortalChat,
 		},

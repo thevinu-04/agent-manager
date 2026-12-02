@@ -110,7 +110,7 @@ type agentManagerService struct {
 	gatewayEventsService      *GatewayEventsService
 	exposure                  *AgentExposurePublisher
 	restAgentKind             *RestAgentKind
-	publicationRepo           repositories.AgentPublicationRepository
+	portalListingRepo         repositories.AgentPortalListingRepository
 	logger                    *slog.Logger
 }
 
@@ -138,7 +138,7 @@ func NewAgentManagerService(
 	gatewayEventsService *GatewayEventsService,
 	exposure *AgentExposurePublisher,
 	restAgentKind *RestAgentKind,
-	publicationRepo repositories.AgentPublicationRepository,
+	portalListingRepo repositories.AgentPortalListingRepository,
 	logger *slog.Logger,
 ) AgentManagerService {
 	return &agentManagerService{
@@ -162,7 +162,7 @@ func NewAgentManagerService(
 		gatewayEventsService:      gatewayEventsService,
 		exposure:                  exposure,
 		restAgentKind:             restAgentKind,
-		publicationRepo:           publicationRepo,
+		portalListingRepo:         portalListingRepo,
 		artifactRepo:              artifactRepo,
 		aiApplicationService:      aiApplicationService,
 		gatewayRepo:               gatewayRepo,
@@ -3514,23 +3514,31 @@ func (s *agentManagerService) clearInheritedA2AState(ctx context.Context, ouID, 
 		}
 	}
 	// Not A2A, but the same hazard: a new agent must not inherit a deleted one's portal listing.
-	if s.publicationRepo != nil {
-		if err := s.publicationRepo.DeleteForAgent(ctx, ouID, projectName, agentName); err != nil {
-			return fmt.Errorf("failed to clear a leftover Agent Portal publication: %w", err)
-		}
+	if err := s.removeAgentPortalListing(ctx, ouID, projectName, agentName); err != nil {
+		return fmt.Errorf("failed to clear a leftover Agent Portal listing: %w", err)
 	}
 	return nil
 }
 
 // deleteAgentPublications removes a deleted agent from the Agent Portal. Best-effort like the
-// agent-config cleanup beside it: a leftover row is cleared when an agent of the same name is created.
+// agent-config cleanup beside it: a leftover listing is cleared when an agent of the same name is created.
 func (s *agentManagerService) deleteAgentPublications(ctx context.Context, ouID, projectName, agentName string) {
-	if s.publicationRepo == nil {
-		return
+	if err := s.removeAgentPortalListing(ctx, ouID, projectName, agentName); err != nil {
+		s.logger.Warn("Failed to delete the agent's Agent Portal listing", "agentName", agentName, "error", err)
 	}
-	if err := s.publicationRepo.DeleteForAgent(ctx, ouID, projectName, agentName); err != nil {
-		s.logger.Warn("Failed to delete the agent's Agent Portal publication", "agentName", agentName, "error", err)
+}
+
+// removeAgentPortalListing deletes the agent's listing; ON DELETE CASCADE removes its versions.
+// There is no CORS cleanup: the agent's settings are deleted with it.
+func (s *agentManagerService) removeAgentPortalListing(ctx context.Context, ouID, projectName, agentName string) error {
+	if s.portalListingRepo == nil {
+		return nil
 	}
+	_, err := s.portalListingRepo.Delete(ctx, ouID, projectName, agentName)
+	if errors.Is(err, repositories.ErrAgentPortalListingNotFound) {
+		return nil
+	}
+	return err
 }
 
 // cleanupAgentMonitors removes all monitors owned by an agent. Best-effort: orphaned

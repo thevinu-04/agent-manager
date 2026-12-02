@@ -426,6 +426,7 @@ var repositoryProviderSet = wire.NewSet(
 	ProvideA2AAgentCardRepository,
 	repositories.NewMCPCapabilityDiscoveryRepository,
 	ProvideA2AProxyRepository,
+	ProvideAgentPortalListingRepository,
 	ProvideAgentPublicationRepository,
 	ProvideArtifactRepository,
 	ProvideScoreRepository,
@@ -595,6 +596,10 @@ func ProvideA2AProxyRepository(db *gorm.DB) repositories.A2AProxyRepository {
 	return repositories.NewA2AProxyRepository(db)
 }
 
+func ProvideAgentPortalListingRepository(db *gorm.DB) repositories.AgentPortalListingRepository {
+	return repositories.NewAgentPortalListingRepository(db)
+}
+
 func ProvideAgentPublicationRepository(db *gorm.DB) repositories.AgentPublicationRepository {
 	return repositories.NewAgentPublicationRepository(db)
 }
@@ -603,19 +608,23 @@ func ProvideAgentPublicationRepository(db *gorm.DB) repositories.AgentPublicatio
 // the deploy-settings update it needs from the agent service.
 func ProvideAgentPublicationService(
 	cfg *config.Config,
+	listingRepo repositories.AgentPortalListingRepository,
 	repo repositories.AgentPublicationRepository,
 	agentConfigRepo repositories.AgentConfigRepository,
 	ocClient occlient.OpenChoreoClient,
 	agentService services.AgentManagerService,
+	tx services.TxRunner,
 	logger *slog.Logger,
 ) services.AgentPublicationService {
-	return services.NewAgentPublicationService(repo, agentConfigRepo, ocClient, agentService, cfg.PortalPublicOrigin, logger)
+	return services.NewAgentPublicationService(listingRepo, repo, agentConfigRepo, ocClient, agentService, tx,
+		cfg.PortalPublicOrigin, logger)
 }
 
 // ProvidePortalService passes the portal origin from config, the agent service's endpoint lookup
 // and the API key service's portal chat-key issue.
 func ProvidePortalService(
 	cfg *config.Config,
+	listingRepo repositories.AgentPortalListingRepository,
 	repo repositories.AgentPublicationRepository,
 	agentConfigRepo repositories.AgentConfigRepository,
 	ocClient occlient.OpenChoreoClient,
@@ -623,7 +632,8 @@ func ProvidePortalService(
 	apiKeyService *services.AgentAPIKeyService,
 	logger *slog.Logger,
 ) services.PortalService {
-	return services.NewPortalService(repo, agentConfigRepo, ocClient, agentService, apiKeyService, cfg.PortalPublicOrigin, logger)
+	return services.NewPortalService(listingRepo, repo, agentConfigRepo, ocClient, agentService, apiKeyService,
+		cfg.PortalPublicOrigin, logger)
 }
 
 // ProvideA2AProxyHooks gives the card service the proxy hooks only, not the whole proxy service.

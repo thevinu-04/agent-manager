@@ -344,20 +344,20 @@ func (s *AgentAPIKeyService) IssueTestAPIKey(
 	})
 }
 
-// IssuePortalChatKey issues (or rotates) the short-lived key an Agent Portal user chats with the
-// published agent through. It works like IssueTestAPIKey, with its own per-user key, so a
+// IssuePortalChatKey issues (or rotates) the short-lived key an Agent Portal user chats with one
+// published version of an agent through. It works like IssueTestAPIKey, with its own per-user key, so a
 // developer using Try-It and the portal on the same agent does not rotate one key out from
 // under the other. The key is hidden from user listings like a test key.
 func (s *AgentAPIKeyService) IssuePortalChatKey(
 	ctx context.Context,
-	ouID, projectName, agentName, envName, userSub, publicationID string,
+	ouID, projectName, agentName, envName, userSub, listingID, publicationID string,
 ) (*models.IssueTestAPIKeyResponse, error) {
 	return s.issueUserTestKey(ctx, userTestKey{
 		ouID: ouID, projectName: projectName, agentName: agentName, envID: envName,
 		keyName:     portalChatKeyName(userSub),
 		displayName: "Agent Portal chat",
 		action:      audit.ActionAPIKeyIssuePortalChat,
-		auditExtra:  []audit.Option{audit.Detail("publicationId", publicationID)},
+		auditExtra:  []audit.Option{audit.Detail("listingId", listingID), audit.Detail("publicationId", publicationID)},
 	})
 }
 

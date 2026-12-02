@@ -79,18 +79,37 @@ func FirstFailedPublicationCheck(checks []AgentPublicationCheck) *AgentPublicati
 	return nil
 }
 
-// PortalAgent is a published agent as portal users see it.
-type PortalAgent struct {
+// Why a version is unavailable, as the portal and publication APIs report it.
+const (
+	// PortalVersionNotDeployed: the deployment is suspended, undeployed or still rolling out.
+	PortalVersionNotDeployed = "NOT_DEPLOYED"
+	// PortalVersionAccessOff: CORS no longer allows the portal's origin, or API-key security is off.
+	PortalVersionAccessOff = "PORTAL_ACCESS_OFF"
+)
+
+// PortalAgentVersion is one version with whether it can be chatted with now.
+type PortalAgentVersion struct {
 	Publication AgentPublication
-	// Available is false while the agent cannot be chatted with: suspended or undeployed, CORS no
-	// longer allowing the portal, or API-key security off.
+	// Label is the environment's display name, read now, so a renamed environment shows its new name.
+	Label     string
+	Available bool
+	// UnavailableReason is one of the PortalVersion* reasons; empty when Available.
+	UnavailableReason string
+}
+
+// PortalAgent is a listing with its versions, oldest first. The portal catalog and the owner's
+// Agent Portal page both show it.
+type PortalAgent struct {
+	Listing  AgentPortalListing
+	Versions []PortalAgentVersion
+	// Available is true when at least one version is.
 	Available bool
 }
 
 // PortalAgentPage is one page of the portal catalog.
 type PortalAgentPage struct {
 	Agents []PortalAgent
-	// Tags is every tag the organization's publications use, for the tag filter.
+	// Tags is every tag the organization's listed agents use, for the tag filter.
 	Tags   []string
 	Total  int64
 	Limit  int
@@ -102,6 +121,6 @@ type PortalChatKey struct {
 	APIKey           string
 	ExpiresAt        string
 	GatewayConnected bool
-	// ChatURL is the agent's chat-api endpoint the browser posts to.
+	// ChatURL is the chat-api endpoint of the build deployed in the version's environment.
 	ChatURL string
 }

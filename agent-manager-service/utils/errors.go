@@ -342,13 +342,16 @@ var (
 var (
 	// ErrAgentNotPublished means the agent is not published to the Agent Portal from the environment. Maps to 404.
 	ErrAgentNotPublished = errors.New("the agent is not published to the Agent Portal from this environment")
-	// ErrAgentPublishedElsewhere means the agent is published from another environment; it must be
-	// unpublished there first. Maps to 409.
-	ErrAgentPublishedElsewhere = errors.New("the agent is already published to the Agent Portal from another environment")
-	// ErrPortalAgentNotFound means no agent is published under that ID in the organization. Maps to 404.
+	// ErrAgentPortalListingNotFound means the agent has no Agent Portal listing. Maps to 404.
+	ErrAgentPortalListingNotFound = errors.New("the agent has no Agent Portal listing")
+	// ErrAgentPortalListingRequired means an environment was published before the agent's listing
+	// was created. Maps to 409.
+	ErrAgentPortalListingRequired = errors.New("the agent has no Agent Portal listing; create it before publishing an environment")
+	// ErrPortalAgentNotFound means no listing with published versions exists under that ID in the
+	// organization, or the version is not one of its versions. Maps to 404.
 	ErrPortalAgentNotFound = errors.New("no such published agent")
-	// ErrPortalAgentUnavailable means the published agent cannot be chatted with right now
-	// (suspended, undeployed, or its settings no longer allow the portal). Maps to 409.
+	// ErrPortalAgentUnavailable means the version cannot be chatted with right now (suspended,
+	// undeployed, or its settings no longer allow the portal). Maps to 409.
 	ErrPortalAgentUnavailable = errors.New("this agent is temporarily unavailable; contact its owner")
 )
 

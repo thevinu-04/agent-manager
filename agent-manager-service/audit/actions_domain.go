@@ -125,7 +125,10 @@ const (
 	ActionAgentSetA2AProxy    Action = "agent:set-a2a-proxy"
 	ActionAgentRemoveA2AProxy Action = "agent:remove-a2a-proxy"
 
-	// Agent Portal: listing an agent for everyone in the organization, or withdrawing it.
+	// Agent Portal: saving or removing an agent's listing (the details everyone in the organization
+	// sees), and publishing or unpublishing one production environment of it as a version.
+	ActionAgentSavePortalListing   Action = "agent:save-portal-listing"
+	ActionAgentRemovePortalListing Action = "agent:remove-portal-listing"
 	ActionAgentPublishToPortal     Action = "agent:publish-to-portal"
 	ActionAgentUnpublishFromPortal Action = "agent:unpublish-from-portal"
 
@@ -247,6 +250,7 @@ func init() {
 		"keyName":       KindName,
 		"expiresAt":     KindName,
 		"rotated":       KindFlag,
+		"listingId":     KindIdentifier,
 		"publicationId": KindIdentifier,
 	})
 
@@ -501,16 +505,36 @@ func init() {
 	registerCredential(ActionAgentSetA2AProxy, a2aProxyFields)
 	registerCredential(ActionAgentRemoveA2AProxy, a2aProxyFields)
 	// Not a credential, but it changes who in the organization can reach the agent, and its CORS.
-	agentPortalFields := map[string]FieldKind{
+	// Versions are recorded with the environment; the listing ID ties them to the listing's events.
+	agentPortalVersionFields := map[string]FieldKind{
 		"agentName":         KindName,
+		"listingId":         KindIdentifier,
 		"displayName":       KindName,
 		"corsOriginAdded":   KindFlag,
 		"corsOriginRemoved": KindFlag,
 	}
 	Register(ActionAgentPublishToPortal, ClassConfig, SeverityWarning)
-	RegisterDetailSchema(ActionAgentPublishToPortal, agentPortalFields)
+	RegisterDetailSchema(ActionAgentPublishToPortal, agentPortalVersionFields)
 	Register(ActionAgentUnpublishFromPortal, ClassConfig, SeverityWarning)
-	RegisterDetailSchema(ActionAgentUnpublishFromPortal, agentPortalFields)
+	RegisterDetailSchema(ActionAgentUnpublishFromPortal, agentPortalVersionFields)
+	// Saving changes what everyone in the organization reads about the agent.
+	Register(ActionAgentSavePortalListing, ClassConfig, SeverityNotice)
+	RegisterDetailSchema(ActionAgentSavePortalListing, map[string]FieldKind{
+		"agentName":   KindName,
+		"listingId":   KindIdentifier,
+		"displayName": KindName,
+		"tagCount":    KindCount,
+	})
+	// Removing unpublishes every version at once, so it names them and their CORS cleanup.
+	Register(ActionAgentRemovePortalListing, ClassConfig, SeverityWarning)
+	RegisterDetailSchema(ActionAgentRemovePortalListing, map[string]FieldKind{
+		"agentName":          KindName,
+		"listingId":          KindIdentifier,
+		"displayName":        KindName,
+		"environments":       KindNameList,
+		"corsOriginsRemoved": KindCount,
+		"corsOriginsLeft":    KindCount,
+	})
 	Register(ActionAgentConfigDelete, ClassConfig, SeverityNotice)
 	RegisterDetailSchema(ActionAgentConfigDelete, map[string]FieldKind{
 		"configName":       KindName,

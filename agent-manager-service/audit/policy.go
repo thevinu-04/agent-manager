@@ -287,7 +287,7 @@ var actionOverrides = map[string]Action{
 	"DELETE /orgs/{orgName}/projects/{projName}/agents/{agentName}/environments/{envID}/api-keys/{keyName}": "api-key:revoke",
 
 	// The Agent Portal chat key is an API key issue, not a use of the agent-portal:chat permission.
-	"POST /orgs/{orgName}/portal/agents/{publicationId}/chat-key": "api-key:issue-portal-chat",
+	"POST /orgs/{orgName}/portal/agents/{listingId}/versions/{publicationId}/chat-key": "api-key:issue-portal-chat",
 
 	// One permission, several operations — LLM provider / proxy API keys.
 	"POST /orgs/{orgName}/llm-providers/{id}/api-keys":                               "api-key:create",
@@ -360,6 +360,8 @@ var actionOverrides = map[string]Action{
 	"POST /orgs/{orgName}/projects/{projName}/agents/{agentName}/environments/{envID}/a2a-proxy/refresh":   "agent:refresh-a2a-proxy",
 	"PUT /orgs/{orgName}/projects/{projName}/agents/{agentName}/environments/{envID}/publication":          "agent:publish-to-portal",
 	"DELETE /orgs/{orgName}/projects/{projName}/agents/{agentName}/environments/{envID}/publication":       "agent:unpublish-from-portal",
+	"PUT /orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing":                            "agent:save-portal-listing",
+	"DELETE /orgs/{orgName}/projects/{projName}/agents/{agentName}/portal-listing":                         "agent:remove-portal-listing",
 
 	// Agent-kind versions, gated by the coarse kind update/delete permissions.
 	"POST /orgs/{orgName}/agent-kinds/{kindName}/versions":                "agent-kind:add-version",
