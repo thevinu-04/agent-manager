@@ -42,6 +42,7 @@ import {
   Layers,
   MonitorCheck,
   RadioTower,
+  MessagesSquare,
 } from "@wso2/oxygen-ui-icons-react";
 import {
   generatePath,
@@ -57,7 +58,10 @@ import {
   useTokenScopes,
   useEventsEnabled,
 } from "@agent-management-platform/api-client";
-import { usePipelineEnvironmentsState } from "@agent-management-platform/shared-component";
+import {
+  useAgentPortalAccess,
+  usePipelineEnvironmentsState,
+} from "@agent-management-platform/shared-component";
 import {
   useEnvironmentFeatures,
   useFeatureFlag,
@@ -127,6 +131,52 @@ function credentialsNavItem(
  * TODO: Use nav bar instead of navigate to the items.
  */
 
+/**
+ * The agent's Publish item. With the Agent Portal page it becomes a group that only
+ * expands: Agent kind (the Publish pages, at …/publish) and Agent Portal
+ * (…/publish/agent-portal). Without it, it stays a single item, as before.
+ */
+function publishNavItem(
+  pathname: string,
+  params: { orgId: string; projectId: string; agentId: string },
+  showAgentPortal: boolean,
+): NavigationItem {
+  const publish = absoluteRouteMap.children.org.children.projects.children.agents.children.publish;
+  const onAgentPortal = !!matchPath(publish.children.agentPortal.wildPath, pathname);
+  const onPublish = !!matchPath(publish.wildPath, pathname);
+  if (!showAgentPortal) {
+    return {
+      label: "Publish",
+      type: "item",
+      icon: <Megaphone size={20} />,
+      isActive: onPublish,
+      href: generatePath(publish.path, params),
+    };
+  }
+  return {
+    label: "Publish",
+    type: "item",
+    icon: <Megaphone size={20} />,
+    children: [
+      {
+        label: "Agent kind",
+        type: "item",
+        icon: <Box size={20} />,
+        // Every Publish page except the Agent Portal's belongs to the agent kind.
+        isActive: onPublish && !onAgentPortal,
+        href: generatePath(publish.path, params),
+      },
+      {
+        label: "Agent Portal",
+        type: "item",
+        icon: <MessagesSquare size={20} />,
+        isActive: onAgentPortal,
+        href: generatePath(publish.children.agentPortal.path, params),
+      },
+    ],
+  };
+}
+
 export function useNavigationItems(): Array<
   NavigationSection | NavigationItem
 > {
@@ -150,6 +200,9 @@ export function useNavigationItems(): Array<
   const { enforced, scopes } = useTokenScopes();
   // Events needs the service's event bus; /api/v1/config says whether it runs.
   const eventsEnabled = useEventsEnabled();
+  // The Agent Portal page appears under Publish only for chat-api agents and users who
+  // may publish, with the enableAgentPortal flag on; its route applies the same check.
+  const { canUse: showAgentPortal } = useAgentPortalAccess(agent);
 
   const navVisibility = {
     resources:
@@ -677,21 +730,7 @@ export function useNavigationItems(): Array<
               { orgId, projectId, agentId, envId: defaultEnv },
             ),
           },
-          {
-            label: "Publish",
-            type: "item",
-            icon: <Megaphone size={20} />,
-            isActive: !!matchPath(
-              absoluteRouteMap.children.org.children.projects.children.agents
-                .children.publish.wildPath,
-              pathname,
-            ),
-            href: generatePath(
-              absoluteRouteMap.children.org.children.projects.children.agents
-                .children.publish.path,
-              { orgId, projectId, agentId },
-            ),
-          },
+          publishNavItem(pathname, { orgId, projectId, agentId }, showAgentPortal),
         ],
       },
       ...agentSecuritySections,

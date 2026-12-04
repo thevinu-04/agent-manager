@@ -23,6 +23,7 @@ export * from './utils/environmentTierAccess';
 export * from './utils/environmentLabel';
 export * from './utils/identityProviderLabel';
 export * from './utils/useAgentEnvironmentAccess';
+export * from './utils/useAgentPortalAccess';
 export * from './utils/policyParameterEditor';
 export * from './utils/format';
 export * from './utils/resourceName';

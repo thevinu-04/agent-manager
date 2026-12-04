@@ -103,6 +103,7 @@ window.__RUNTIME_CONFIG__ = {
     enableUserManagement: '$FEATURE_FLAG_ENABLE_USER_MANAGEMENT' === 'true',
     enableAgentIdentity: true,
     enableSelfHostedGateways: '$FEATURE_FLAG_ENABLE_SELF_HOSTED_GATEWAYS' === 'true',
+    enableAgentPortal: '$FEATURE_FLAG_ENABLE_AGENT_PORTAL' === 'true',
     // Resources managed outside the console; their pages are hidden.
     externallyManagedEnv: '$FEATURE_FLAG_EXTERNALLY_MANAGED_ENV' === 'true',
     externallyManagedGateway: '$FEATURE_FLAG_EXTERNALLY_MANAGED_GATEWAY' === 'true',

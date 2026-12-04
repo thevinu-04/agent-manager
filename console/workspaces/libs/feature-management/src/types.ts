@@ -38,6 +38,8 @@ export interface FeatureFlags {
   enableAgentIdentity: boolean;
   /** Offers self-hosted gateways: registering one and issuing its tokens. */
   enableSelfHostedGateways: boolean;
+  /** Shows the Agent Portal page under an agent's Publish group (chat-api agents only). */
+  enableAgentPortal: boolean;
   /** Environments are managed outside the console; hides the Environments pages. */
   externallyManagedEnv: boolean;
   /** Gateways are managed outside the console; hides the Gateways pages. */

@@ -316,7 +316,7 @@ export const PublishedList: React.FC = () => {
   return (
     <>
       <PageLayout
-        title="Publish"
+        title="Agent kind"
         description="Manage and publish versions of this Agent Kind to the catalog."
         disableIcon
         actions={[

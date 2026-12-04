@@ -18,8 +18,12 @@
 
 import React from "react";
 import { Navigate, Route, Routes, generatePath, useParams } from "react-router-dom";
-import { absoluteRouteMap } from "@agent-management-platform/types";
+import { absoluteRouteMap, relativeRouteMap } from "@agent-management-platform/types";
 import { useResourceAccess } from "@agent-management-platform/feature-management";
+import { useGetAgent } from "@agent-management-platform/api-client";
+import { useAgentPortalAccess } from "@agent-management-platform/shared-component";
+import { FullPageLoader } from "@agent-management-platform/views";
+import { AgentPortalPage } from "./AgentPortal/AgentPortal.Page";
 import { PublishedList } from "./Publish.List";
 import { PublishVersionDetails } from "./Publish.VersionDetails";
 
@@ -30,6 +34,18 @@ export const PublishComponent: React.FC = () => {
     agentId: string;
   }>();
   const { canWrite } = useResourceAccess("agent_kind");
+  // The Agent Portal page applies the sidebar's check, so a typed URL gets the same answer.
+  const { data: agent, isLoading: isLoadingAgent } = useGetAgent({
+    orgName: orgId,
+    projName: projectId,
+    agentName: agentId,
+  });
+  const { canUse: canUseAgentPortal, resolved: portalAccessResolved } = useAgentPortalAccess(agent);
+  const portalAccessPending = isLoadingAgent || !portalAccessResolved;
+  const publishPath = generatePath(
+    absoluteRouteMap.children.org.children.projects.children.agents.children.publish.path,
+    { orgId: orgId ?? "", projectId: projectId ?? "", agentId: agentId ?? "" },
+  );
 
   return (
     <Routes>
@@ -38,14 +54,24 @@ export const PublishComponent: React.FC = () => {
       {canWrite && <Route path="edit-kind" element={<PublishedList />} />}
       <Route path="version-details/:versionId" element={<PublishVersionDetails />} />
       <Route
+        path={
+          relativeRouteMap.children.org.children.projects.children.agents.children.publish
+            .children.agentPortal.path + "/*"
+        }
+        element={
+          portalAccessPending ? (
+            <FullPageLoader />
+          ) : canUseAgentPortal ? (
+            <AgentPortalPage />
+          ) : (
+            <Navigate to={publishPath} replace />
+          )
+        }
+      />
+      <Route
         path="*"
         element={
-          <Navigate
-            to={generatePath(
-              absoluteRouteMap.children.org.children.projects.children.agents.children.publish.path,
-              { orgId: orgId ?? "", projectId: projectId ?? "", agentId: agentId ?? "" },
-            )}
-          />
+          <Navigate to={publishPath} />
         }
       />
     </Routes>

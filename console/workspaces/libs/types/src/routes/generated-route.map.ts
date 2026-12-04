@@ -419,6 +419,11 @@ export const generatedRouteMap =  {
                       "path": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/version-details/:versionId",
                       "wildPath": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/version-details/:versionId/*",
                       "children": {}
+                    },
+                    "agentPortal": {
+                      "path": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal",
+                      "wildPath": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal/*",
+                      "children": {}
                     }
                   }
                 },
