@@ -49,3 +49,4 @@ export * from './agent-identity';
 export * from './telemetry';
 export * from './events';
 export * from './monitor-alerts';
+export * from './agent-portal-listing';
