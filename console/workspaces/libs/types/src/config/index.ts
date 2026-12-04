@@ -140,6 +140,12 @@ export interface AppConfig {
    * (the default) manages projects in this console.
    */
   externalProjectManagementUrl?: string;
+  /**
+   * Address of the Agent Portal app (e.g. "https://portal.example.com"). A signed-in
+   * user with no console role sees an "Open Agent Portal" button pointing here.
+   * Empty (the default) hides the button.
+   */
+  agentPortalUrl?: string;
   /** URL for the product documentation. Shown as a "Docs" link in the footer. */
   docsUrl?: string;
   /** URLs rendered in the footer. */

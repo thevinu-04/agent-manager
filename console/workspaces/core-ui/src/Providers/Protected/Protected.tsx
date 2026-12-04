@@ -22,14 +22,17 @@ import { absoluteRouteMap } from "@agent-management-platform/types";
 import { Navigate, useLocation, generatePath, useParams } from "react-router-dom";
 import { useEffect } from "react";
 import {
+    hasConsoleAccess,
     orgRouteId,
     useListOrganizations,
     useListProjects,
+    useTokenScopes,
     setTelemetryTokenProvider,
     setTelemetrySubject,
     useSessionAnalytics,
 } from "@agent-management-platform/api-client";
 import { ErrorPages, getErrorMessage } from "@agent-management-platform/shared-component";
+import { NoConsoleAccessNotice } from "./NoConsoleAccessNotice";
 
 export const Protected = ({ children }: { children: React.ReactNode }) => {
     const {
@@ -60,11 +63,28 @@ export const Protected = ({ children }: { children: React.ReactNode }) => {
     useEffect(() => {
         setTelemetrySubject(subject);
     }, [subject]);
+
+    // A signed-in user whose token holds no console scope (an Agent Portal User) gets a
+    // notice instead of the console, and the organization list, which would only fail
+    // with 403, is never requested. Scopes are checked once the token is decoded, and
+    // not at all when auth is disabled, since the server then gates nothing. A token
+    // with no scope claim (one that didn't decode) is left to the normal flow, so a
+    // decoding failure never locks out a user who does have console access.
+    const {
+        enforced: scopesEnforced,
+        resolved: scopesResolved,
+        present: scopeClaimPresent,
+        scopes,
+    } = useTokenScopes();
+    const awaitingScopes = isAuthenticated && scopesEnforced && !scopesResolved;
+    const noConsoleAccess =
+        isAuthenticated && scopesEnforced && scopesResolved && scopeClaimPresent &&
+        !hasConsoleAccess(scopes);
     const {
         data: organizations,
         isLoading: isLoadingOrganizations,
         error: organizationsError,
-    } = useListOrganizations();
+    } = useListOrganizations(undefined, { enabled: !awaitingScopes && !noConsoleAccess });
     const { orgId } = useParams();
 
     // When authenticated without an org in the URL, land the user inside their
@@ -94,6 +114,16 @@ export const Protected = ({ children }: { children: React.ReactNode }) => {
                 state={navigationState}
             />
         );
+    }
+
+    // Until the scopes are read, the organization query is held back; without this
+    // loader the empty list would flash "No Organization Found".
+    if (awaitingScopes) {
+        return <FullPageLoader />;
+    }
+
+    if (noConsoleAccess) {
+        return <NoConsoleAccessNotice onLogout={logout} />;
     }
 
     if (isLoadingOrganizations || (shouldResolveLanding && isLoadingProjects)) {

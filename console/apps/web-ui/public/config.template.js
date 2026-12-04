@@ -76,6 +76,7 @@ window.__RUNTIME_CONFIG__ = {
   ampVersion: '$AMP_VERSION',
   scriptBaseUrl: '$SCRIPT_BASE_URL',
   externalProjectManagementUrl: '$EXTERNAL_PROJECT_MANAGEMENT_URL',
+  agentPortalUrl: '$AGENT_PORTAL_URL',
   ampRegistry: '$AMP_REGISTRY',
   ampChartRegistry: '$AMP_CHART_REGISTRY',
   bundleUrl: '$BUNDLE_URL',

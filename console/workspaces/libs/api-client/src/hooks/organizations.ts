@@ -70,11 +70,14 @@ export function legacyOrgRedirectPath(
 
 export function useListOrganizations(
   query?: ListOrganizationsQuery,
+  /** Pass false to skip the call, e.g. for a user who can't read organizations. */
+  options?: { enabled?: boolean },
 ) {
   const { getToken, isAuthenticated, userInfo } = useAuthHooks();
   return useApiQuery<OrganizationListResponse>({
     queryKey: ['organizations', query, isAuthenticated, userInfo?.sub],
     queryFn: () => listOrganizations(query, getToken),
+    enabled: options?.enabled ?? true,
     retry: false,
     retryOnMount: false,
   });
