@@ -1074,6 +1074,46 @@ data:
           - "amp:profile:read"
           - "amp:profile:update-attributes"
 
+  75-amp-agent-portal-app.yaml: |
+    # The Agent Portal's own sign-in app, modelled on 53-amp-console-app.yaml and sharing
+    # its sign-in theme and layout. It requests only the portal scopes
+    # (agentPortalScopes), so a portal token never reaches console APIs, even for an
+    # Admin. A token holds the scopes both the user's roles and this list allow:
+    # leaving a scope out here blocks it, and adding one later needs the admin API
+    # on existing installs, because Thunder imports this file only at first install.
+    resource_type: application
+    id: amp-agent-portal-client
+    type: browser # public redirect client (authorization_code + PKCE portal login)
+    name: {{ .Values.thunder.bootstrap.ampAgentPortalClient.name | quote }}
+    description: {{ .Values.thunder.bootstrap.ampAgentPortalClient.description | quote }}
+    ouId: "01900000-0000-7000-8000-000000000001"
+    logoUrl: {{ .Values.thunder.bootstrap.ampAgentPortalClient.logoUrl | quote }}
+    authFlowHandle: default-flow
+    themeId: amp-console-theme
+    layoutId: {{ .Values.thunder.bootstrap.ampConsoleLayout.id | quote }}
+    allowedUserTypes: {{ .Values.thunder.bootstrap.ampAgentPortalClient.allowedUserTypes | toJson }}
+    inboundAuthConfig:
+      - type: oauth2
+        config:
+          clientId: {{ .Values.thunder.bootstrap.ampAgentPortalClient.clientId | quote }}
+          redirectUris: {{ .Values.thunder.bootstrap.ampAgentPortalClient.redirectUris | toJson }}
+          grantTypes: {{ .Values.thunder.bootstrap.ampAgentPortalClient.grantTypes | toJson }}
+          responseTypes: {{ .Values.thunder.bootstrap.ampAgentPortalClient.responseTypes | toJson }}
+          tokenEndpointAuthMethod: {{ .Values.thunder.bootstrap.ampAgentPortalClient.tokenEndpointAuthMethod | quote }}
+          pkceRequired: {{ .Values.thunder.bootstrap.ampAgentPortalClient.pkceRequired }}
+          publicClient: {{ .Values.thunder.bootstrap.ampAgentPortalClient.publicClient }}
+          scopes: {{ .Values.thunder.bootstrap.agentPortalScopes | toJson }}
+          token:
+            accessToken:
+              userConfig:
+                validityPeriod: {{ .Values.thunder.bootstrap.ampAgentPortalClient.accessTokenValidityPeriod }}
+                attributes: {{ .Values.thunder.bootstrap.ampAgentPortalClient.userAttributes | toJson }}
+            idToken:
+              validityPeriod: {{ .Values.thunder.bootstrap.ampAgentPortalClient.idTokenValidityPeriod }}
+              userAttributes: {{ .Values.thunder.bootstrap.ampAgentPortalClient.userAttributes | toJson }}
+            refreshToken:
+              validityPeriod: {{ .Values.thunder.bootstrap.ampAgentPortalClient.refreshTokenValidityPeriod | int }}
+
   65-amp-group-admins.yaml: |
     resource_type: group
     id: amp-admins

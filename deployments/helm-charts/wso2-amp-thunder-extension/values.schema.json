@@ -1031,7 +1031,8 @@
                 "allowedOrigins": {
                   "default": [
                     "http://localhost:3000",
-                    "http://console.amp.localhost:8080"
+                    "http://console.amp.localhost:8080",
+                    "http://localhost:3001"
                   ],
                   "description": "Browser origins allowed to call Thunder. Narrow this in production.",
                   "items": {
@@ -1326,6 +1327,23 @@
               "title": "ampScopes",
               "type": "array"
             },
+            "agentPortalScopes": {
+              "default": [
+                "openid",
+                "profile",
+                "email",
+                "amp:agent-portal:read",
+                "amp:agent-portal:chat",
+                "amp:profile:read",
+                "amp:profile:update-attributes"
+              ],
+              "description": "Scopes the Agent Portal app (ampAgentPortalClient) may request: the Agent Portal User role's permissions plus OpenID Connect.",
+              "items": {
+                "type": "string"
+              },
+              "title": "agentPortalScopes",
+              "type": "array"
+            },
             "configMap": {
               "additionalProperties": true,
               "description": "ConfigMap holding the bootstrap payload.",
@@ -1364,7 +1382,8 @@
                     "72-am-observer-client.yaml",
                     "73-am-obs-mcp-client.yaml",
                     "73-amp-csp-config.yaml",
-                    "74-amp-role-agent-portal-user.yaml"
+                    "74-amp-role-agent-portal-user.yaml",
+                    "75-amp-agent-portal-app.yaml"
                   ],
                   "description": "Bootstrap files to mount from the ConfigMap. Leave empty to mount the whole ConfigMap, which replaces the chart's defaults.",
                   "items": {
@@ -2373,6 +2392,136 @@
               },
               "required": [],
               "title": "ampConsoleClient",
+              "type": "object"
+            },
+            "ampAgentPortalClient": {
+              "additionalProperties": true,
+              "description": "Agent Portal Client configuration (staff sign-in to the Agent Portal app)",
+              "properties": {
+                "clientId": {
+                  "default": "amp-agent-portal-client",
+                  "description": "OAuth 2.0 client ID",
+                  "title": "clientId",
+                  "type": "string"
+                },
+                "name": {
+                  "default": "AMP Agent Portal",
+                  "description": "Internal name of the OAuth application",
+                  "title": "name",
+                  "type": "string"
+                },
+                "description": {
+                  "default": "Agent Portal: browse and chat with published agents",
+                  "description": "Description of the OAuth application",
+                  "title": "description",
+                  "type": "string"
+                },
+                "logoUrl": {
+                  "default": "https://wso2.cachefly.net/wso2/sites/all/image_resources/logos/WSO2-Pulse-Orange.webp",
+                  "description": "Logo shown on the Agent Portal's login and consent screens.",
+                  "title": "logoUrl",
+                  "type": "string"
+                },
+                "redirectUris": {
+                  "default": [
+                    "http://localhost:3001/login"
+                  ],
+                  "description": "Redirect URIs permitted for the authorization code flow",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "redirectUris",
+                  "type": "array"
+                },
+                "grantTypes": {
+                  "default": [
+                    "authorization_code",
+                    "refresh_token"
+                  ],
+                  "description": "OAuth 2.0 grant types the client may use",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "grantTypes",
+                  "type": "array"
+                },
+                "responseTypes": {
+                  "default": [
+                    "code"
+                  ],
+                  "description": "OAuth 2.0 response types the client may request",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "responseTypes",
+                  "type": "array"
+                },
+                "allowedUserTypes": {
+                  "default": [
+                    "engineer"
+                  ],
+                  "description": "User types permitted to authenticate through this client",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "allowedUserTypes",
+                  "type": "array"
+                },
+                "tokenEndpointAuthMethod": {
+                  "default": "none",
+                  "description": "Authentication method the client uses at the token endpoint",
+                  "title": "tokenEndpointAuthMethod",
+                  "type": "string"
+                },
+                "pkceRequired": {
+                  "default": true,
+                  "description": "Require PKCE on the authorization code flow",
+                  "title": "pkceRequired",
+                  "type": "boolean"
+                },
+                "publicClient": {
+                  "default": true,
+                  "description": "Treat as a public client, which authenticates without a secret",
+                  "title": "publicClient",
+                  "type": "boolean"
+                },
+                "accessTokenValidityPeriod": {
+                  "default": 3600,
+                  "description": "Access token lifetime in seconds",
+                  "title": "accessTokenValidityPeriod",
+                  "type": "integer"
+                },
+                "idTokenValidityPeriod": {
+                  "default": 3600,
+                  "description": "ID token lifetime in seconds",
+                  "title": "idTokenValidityPeriod",
+                  "type": "integer"
+                },
+                "refreshTokenValidityPeriod": {
+                  "default": 2592000,
+                  "description": "Refresh token lifetime in seconds; fixed from login, not renewed on use",
+                  "title": "refreshTokenValidityPeriod",
+                  "type": "integer"
+                },
+                "userAttributes": {
+                  "default": [
+                    "given_name",
+                    "family_name",
+                    "email",
+                    "username",
+                    "ouId",
+                    "ouHandle"
+                  ],
+                  "description": "User attributes released to the Agent Portal after login.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "userAttributes",
+                  "type": "array"
+                }
+              },
+              "required": [],
+              "title": "ampAgentPortalClient",
               "type": "object"
             },
             "ampConsoleTheme": {

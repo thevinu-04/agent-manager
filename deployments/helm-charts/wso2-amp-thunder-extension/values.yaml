@@ -162,6 +162,7 @@ thunder:
       allowedOrigins:
         - "http://localhost:3000"
         - "http://console.amp.localhost:8080"
+        - "http://localhost:3001" # Agent Portal dev server (ampAgentPortalClient)
   setup:
     enabled: true
     backoffLimit: 3
@@ -328,6 +329,16 @@ thunder:
       - "amp:agent-identity:create"
       - "amp:agent-identity:update"
       - "amp:agent-identity:delete"
+    # Scopes the Agent Portal app (ampAgentPortalClient) may request: the
+    # Agent Portal User role's permissions plus OpenID Connect, nothing from the console.
+    agentPortalScopes:
+      - "openid"
+      - "profile"
+      - "email"
+      - "amp:agent-portal:read"
+      - "amp:agent-portal:chat"
+      - "amp:profile:read"
+      - "amp:profile:update-attributes"
     configMap:
       name: amp-thunder-bootstrap
       files:
@@ -358,6 +369,7 @@ thunder:
         - 73-am-obs-mcp-client.yaml
         - 73-amp-csp-config.yaml
         - 74-amp-role-agent-portal-user.yaml
+        - 75-amp-agent-portal-app.yaml
     # Observer Resource Reader Client configuration (for observability plane to read resources)
     observerResourceReaderClient:
       clientId: "openchoreo-observer-resource-reader-client" # clusterauthzrolebinding is already created with this clientId by openchoreo, so it should not be changed unless the corresponding ClusterAuthzRoleBinding is also updated
@@ -597,6 +609,37 @@ thunder:
         - "email"
         - "username"
         - "groups"
+        - "ouId"
+        - "ouHandle"
+
+    # Agent Portal Client configuration (staff sign-in to the Agent Portal app).
+    # Add the deployed portal's /login URL to redirectUris and its origin to
+    # thunder.configuration.cors.allowedOrigins when the portal is deployed.
+    ampAgentPortalClient:
+      clientId: "amp-agent-portal-client"
+      name: "AMP Agent Portal"
+      description: "Agent Portal: browse and chat with published agents"
+      logoUrl: "https://wso2.cachefly.net/wso2/sites/all/image_resources/logos/WSO2-Pulse-Orange.webp"
+      redirectUris:
+        - "http://localhost:3001/login"
+      grantTypes:
+        - "authorization_code"
+        - "refresh_token"
+      responseTypes:
+        - "code"
+      allowedUserTypes:
+        - "engineer"
+      tokenEndpointAuthMethod: "none"
+      pkceRequired: true
+      publicClient: true
+      accessTokenValidityPeriod: 3600
+      idTokenValidityPeriod: 3600
+      refreshTokenValidityPeriod: 2592000
+      userAttributes:
+        - "given_name"
+        - "family_name"
+        - "email"
+        - "username"
         - "ouId"
         - "ouHandle"
 
