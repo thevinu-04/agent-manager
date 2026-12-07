@@ -423,7 +423,18 @@ export const generatedRouteMap =  {
                     "agentPortal": {
                       "path": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal",
                       "wildPath": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal/*",
-                      "children": {}
+                      "children": {
+                        "create": {
+                          "path": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal/create",
+                          "wildPath": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal/create/*",
+                          "children": {}
+                        },
+                        "edit": {
+                          "path": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal/edit",
+                          "wildPath": "/organizations/:orgId/projects/:projectId/agents/:agentId/publish/agent-portal/edit/*",
+                          "children": {}
+                        }
+                      }
                     }
                   }
                 },

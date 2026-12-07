@@ -442,7 +442,18 @@ export const rootRouteMap: AppRoute = {
                                         agentPortal: {
                                             path: 'agent-portal',
                                             index: true,
-                                            children: {},
+                                            children: {
+                                                create: {
+                                                    path: 'create',
+                                                    index: true,
+                                                    children: {},
+                                                },
+                                                edit: {
+                                                    path: 'edit',
+                                                    index: true,
+                                                    children: {},
+                                                },
+                                            },
                                         },
                                     },
                                 },

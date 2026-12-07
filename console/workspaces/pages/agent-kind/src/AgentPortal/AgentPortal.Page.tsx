@@ -17,7 +17,7 @@
  */
 
 import { useCallback } from "react";
-import { useParams } from "react-router-dom";
+import { Link, generatePath, useLocation, useParams } from "react-router-dom";
 import {
   Box,
   Button,
@@ -26,36 +26,37 @@ import {
   Chip,
   Skeleton,
   Stack,
-  Tooltip,
   Typography,
 } from "@wso2/oxygen-ui";
 import { MessagesSquare, ServerCrash, Trash } from "@wso2/oxygen-ui-icons-react";
-import { EntityAvatar, PageLayout, StateNotice } from "@agent-management-platform/views";
+import {
+  EntityAvatar,
+  PageLayout,
+  StateNotice,
+  returnToState,
+} from "@agent-management-platform/views";
 import {
   useGetAgentPortalListing,
   useRemoveAgentPortalListing,
 } from "@agent-management-platform/api-client";
-import type {
-  AgentPortalListing,
-  AgentPortalListingVersion,
+import {
+  absoluteRouteMap,
+  type AgentPortalListing,
+  type AgentPortalListingVersion,
 } from "@agent-management-platform/types";
 import { useConfirmationDialog } from "@agent-management-platform/shared-component";
 import { DangerZoneCard } from "../subComponents/DangerZoneCard";
 import { SectionCard } from "../subComponents/SectionCard";
 
-// Until the create and edit listing pages exist (the next step), their buttons stay disabled.
-const COMING_SOON = "Available once the listing pages are added";
-
-/** A disabled button still shows its tooltip when wrapped in a span. */
-function ComingSoonButton({ label, variant }: { label: string; variant: "contained" | "outlined" }) {
+/** A button that opens a listing page and brings the user back here afterwards. */
+function ListingPageButton(
+  { label, variant, to }: { label: string; variant: "contained" | "outlined"; to: string },
+) {
+  const location = useLocation();
   return (
-    <Tooltip title={COMING_SOON}>
-      <span>
-        <Button variant={variant} disabled>
-          {label}
-        </Button>
-      </span>
-    </Tooltip>
+    <Button variant={variant} component={Link} to={to} state={returnToState(location)}>
+      {label}
+    </Button>
   );
 }
 
@@ -65,7 +66,9 @@ const UNAVAILABLE_REASON: Record<string, string> = {
 };
 
 /** The details portal users see, shared by every published environment. */
-function ListingDetailsCard({ listing }: { listing: AgentPortalListing }) {
+function ListingDetailsCard(
+  { listing, editPath }: { listing: AgentPortalListing; editPath: string },
+) {
   return (
     <Card variant="outlined">
       <CardContent sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
@@ -83,7 +86,7 @@ function ListingDetailsCard({ listing }: { listing: AgentPortalListing }) {
             </Stack>
           )}
         </Stack>
-        <ComingSoonButton label="Edit details" variant="outlined" />
+        <ListingPageButton label="Edit details" variant="outlined" to={editPath} />
       </CardContent>
     </Card>
   );
@@ -130,6 +133,12 @@ export function AgentPortalPage() {
     agentId: string;
   }>();
   const params = { orgName: orgId, projName: projectId, agentName: agentId };
+  const portalRoute =
+    absoluteRouteMap.children.org.children.projects.children.agents.children.publish.children
+      .agentPortal;
+  const pathParams = { orgId: orgId ?? "", projectId: projectId ?? "", agentId: agentId ?? "" };
+  const createPath = generatePath(portalRoute.children.create.path, pathParams);
+  const editPath = generatePath(portalRoute.children.edit.path, pathParams);
   const { data: listing, isLoading, isError } = useGetAgentPortalListing(params);
   const { mutate: removeListing, isPending: isRemoving } = useRemoveAgentPortalListing();
   const { addConfirmation } = useConfirmationDialog();
@@ -178,13 +187,15 @@ export function AgentPortalPage() {
         icon={MessagesSquare}
         title="Not in the Agent Portal yet"
         description="Publish this agent so staff can find it in the Agent Portal and chat with it."
-        actions={<ComingSoonButton label="Publish to Agent Portal" variant="contained" />}
+        actions={
+          <ListingPageButton label="Publish to Agent Portal" variant="contained" to={createPath} />
+        }
       />
     );
   } else {
     content = (
       <Stack spacing={2}>
-        <ListingDetailsCard listing={listing} />
+        <ListingDetailsCard listing={listing} editPath={editPath} />
         <PublishedEnvironmentsCard versions={listing.versions} />
         <Box>
           <DangerZoneCard

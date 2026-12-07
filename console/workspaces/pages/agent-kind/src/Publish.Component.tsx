@@ -24,6 +24,7 @@ import { useGetAgent } from "@agent-management-platform/api-client";
 import { useAgentPortalAccess } from "@agent-management-platform/shared-component";
 import { FullPageLoader } from "@agent-management-platform/views";
 import { AgentPortalPage } from "./AgentPortal/AgentPortal.Page";
+import { AgentPortalListingPage } from "./AgentPortal/AgentPortal.ListingPage";
 import { PublishedList } from "./Publish.List";
 import { PublishVersionDetails } from "./Publish.VersionDetails";
 
@@ -47,27 +48,36 @@ export const PublishComponent: React.FC = () => {
     { orgId: orgId ?? "", projectId: projectId ?? "", agentId: agentId ?? "" },
   );
 
+  // The Agent Portal pages share one check; a typed URL gets the sidebar's answer.
+  const portalRoute = (page: React.ReactElement) =>
+    portalAccessPending ? (
+      <FullPageLoader />
+    ) : canUseAgentPortal ? (
+      page
+    ) : (
+      <Navigate to={publishPath} replace />
+    );
+  const agentPortalRoutes =
+    relativeRouteMap.children.org.children.projects.children.agents.children.publish.children
+      .agentPortal;
+
   return (
     <Routes>
       <Route index element={<PublishedList />} />
       {canWrite && <Route path="create-new-version" element={<PublishedList />} />}
       {canWrite && <Route path="edit-kind" element={<PublishedList />} />}
       <Route path="version-details/:versionId" element={<PublishVersionDetails />} />
-      <Route
-        path={
-          relativeRouteMap.children.org.children.projects.children.agents.children.publish
-            .children.agentPortal.path + "/*"
-        }
-        element={
-          portalAccessPending ? (
-            <FullPageLoader />
-          ) : canUseAgentPortal ? (
-            <AgentPortalPage />
-          ) : (
-            <Navigate to={publishPath} replace />
-          )
-        }
-      />
+      <Route path={agentPortalRoutes.path}>
+        <Route index element={portalRoute(<AgentPortalPage />)} />
+        <Route
+          path={agentPortalRoutes.children.create.path}
+          element={portalRoute(<AgentPortalListingPage key="create" mode="create" />)}
+        />
+        <Route
+          path={agentPortalRoutes.children.edit.path}
+          element={portalRoute(<AgentPortalListingPage key="edit" mode="edit" />)}
+        />
+      </Route>
       <Route
         path="*"
         element={

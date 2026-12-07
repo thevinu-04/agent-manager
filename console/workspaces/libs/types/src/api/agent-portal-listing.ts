@@ -51,6 +51,16 @@ export interface AgentPortalListing {
   versions: AgentPortalListingVersion[];
 }
 
+/** The spec's limits on a listing's details; the form and the server enforce the same ones. */
+export const AGENT_PORTAL_LISTING_LIMITS = {
+  DISPLAY_NAME: 100,
+  DESCRIPTION: 1000,
+  TAGS: 10,
+  TAG: 32,
+  /** Starts with a letter or digit; then letters, digits, spaces, "_" and "-". */
+  TAG_PATTERN: /^[A-Za-z0-9][A-Za-z0-9 _-]*$/,
+} as const;
+
 export interface SaveAgentPortalListingRequest {
   /** 1–100 characters. */
   displayName: string;
